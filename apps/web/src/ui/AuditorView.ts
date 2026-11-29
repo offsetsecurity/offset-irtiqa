@@ -72,6 +72,28 @@ async function load(): Promise<Data> {
   return { cs, ev, rs, prog, key: ready?.keyDate ?? null, rows };
 }
 
+/**
+ * The words of a framework that is not ISO/IEC 27001 (go-live gate for 0.3.0,
+ * 29 Nov 2026: this SAMA product showed "certification audit", "Annex A" and
+ * ISO clause numbers). The pack names its own auditor and key date; a step's
+ * tip names the pack's own reference where it has one, and no clause where
+ * it has none. Steps whose screen this product does not have are left out.
+ */
+export interface FrameworkWords {
+  iso: boolean;
+  auditor: string;
+  keyDate: string;
+  refs: Record<string, string>;
+  frameworkShort: string;
+}
+const REF_OF: Record<string, string> = { policies: "policy", findings: "finding", suppliers: "vendor", internal: "audit", risks: "risk" };
+const titleOf = (id: string, w: FrameworkWords): string => (id === "controls" && !w.iso ? "Controls" : STEPS[id]!.title);
+const tipOf = (id: string, w: FrameworkWords): string => {
+  if (w.iso) return `${STEPS[id]!.tip}. `;
+  const ref = REF_OF[id] ? w.refs[REF_OF[id]!] : undefined;
+  return ref ? `${w.frameworkShort} ${ref}. ` : "";
+};
+
 function stepsOf(d: Data, canSeeTrail: boolean): Step[] {
   const { cs, ev, rs, prog, rows } = d;
   const out: Step[] = [];
@@ -131,7 +153,10 @@ function stepsOf(d: Data, canSeeTrail: boolean): Step[] {
   return out;
 }
 
-export function AuditorView({ framework, isAuditor, canSeeTrail }: { framework: string; isAuditor: boolean; canSeeTrail: boolean }): VNode {
+export function AuditorView({ framework, isAuditor, canSeeTrail, words, shown }: {
+  framework: string; isAuditor: boolean; canSeeTrail: boolean;
+  words: FrameworkWords; shown: (route: string) => boolean;
+}): VNode {
   const [data, setData] = useState<Data | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -151,7 +176,9 @@ export function AuditorView({ framework, isAuditor, canSeeTrail }: { framework: 
   if (error && !data) return html`<div class="card pad err">${error}</div>`;
   if (!data) return html`<div class="card pad muted">Loading…</div>`;
 
-  const steps = stepsOf(data, canSeeTrail);
+  const steps = stepsOf(data, canSeeTrail)
+    .filter((x) => shown(STEPS[x.id]!.route))
+    .map((x) => (words.iso || x.id !== "internal" ? x : { ...x, detail: `The programme checked from inside, before the ${words.auditor} comes.` }));
   const { cs, ev, key } = data;
   const inPlace = cs.applicable ? Math.round((cs.implemented * 100) / cs.applicable) : 0;
   const ps = data.rows["policies"]!;
@@ -161,9 +188,9 @@ export function AuditorView({ framework, isAuditor, canSeeTrail }: { framework: 
   const covered = cs.implemented ? Math.round(((cs.implemented - ev.controlsImplementedWithoutEvidence) * 100) / cs.implemented) : 0;
 
   // Opening a step starts the walk-through: every screen then carries a bar back to this page.
-  const walk = steps.map((x) => ({ title: STEPS[x.id]!.title, route: STEPS[x.id]!.route }));
+  const walk = steps.map((x) => ({ title: titleOf(x.id, words), route: STEPS[x.id]!.route }));
   const go = (id: string): void => {
-    const i = walk.findIndex((w) => w.title === STEPS[id]!.title);
+    const i = walk.findIndex((w) => w.title === titleOf(id, words));
     if (i >= 0) walkTo(walk, i);
   };
 
@@ -186,8 +213,8 @@ export function AuditorView({ framework, isAuditor, canSeeTrail }: { framework: 
     ${error ? html`<div class="error-box" role="alert">${error}</div>` : null}
     <div class="avc-head">
       <div>
-        <h2>${framework} certification audit</h2>
-        <p class="muted">${key ? `${key.title} · ${day(key.date)}${key.ledBy ? ` · ${key.ledBy}` : ""}` : "No certification audit booked yet"}</p>
+        <h2>${words.iso ? `${framework} certification audit` : words.keyDate.charAt(0).toUpperCase() + words.keyDate.slice(1)}</h2>
+        <p class="muted">${key ? `${key.title} · ${day(key.date)}${key.ledBy ? ` · ${key.ledBy}` : ""}` : `No ${words.iso ? "certification audit" : words.keyDate} booked yet`}</p>
       </div>
       ${isAuditor ? html`<span class="avc-chip" data-tip="You can read everything and change nothing.">Read only</span>` : null}
       <span class="avc-sp"></span>
@@ -202,7 +229,7 @@ export function AuditorView({ framework, isAuditor, canSeeTrail }: { framework: 
     </div>
 
     <div class="avc-kpis">
-      ${kpi(String(cs.implemented), String(cs.applicable), "Controls in place", inPlace, "var(--green)", "Annex A controls in scope that are implemented.")}
+      ${kpi(String(cs.implemented), String(cs.applicable), "Controls in place", inPlace, "var(--green)", words.iso ? "Annex A controls in scope that are implemented." : "Controls in scope that are implemented.")}
       ${kpi(String(approved), String(ps.length), "Policies approved", ps.length ? (approved / ps.length) * 100 : 0, "var(--brand)", "Documents with an approval on record.")}
       ${kpi(`${covered}%`, null, "Controls with evidence", covered, "var(--green)", "Implemented controls that have something attached to prove them.")}
       ${kpi(String(openF), null, openF ? "Findings open" : "Findings", fs.length ? ((fs.length - openF) / fs.length) * 100 : 100, openF ? "#C47A06" : "var(--green)", "Nonconformities and observations not yet closed.")}
@@ -215,12 +242,12 @@ export function AuditorView({ framework, isAuditor, canSeeTrail }: { framework: 
     ${GROUPS.map((g) => html`<div key=${g.id}>
       <div class="avc-group">${g.title}</div>
       <div class="avc-list">${steps.filter((x) => STEPS[x.id]!.group === g.id).map((x) => {
-        const m = STEPS[x.id]!;
+        const m = { ...STEPS[x.id]!, title: titleOf(x.id, words) };
         const isOpen = open === x.id;
         return html`<div class=${`avc-row${isOpen ? " open" : ""}`} key=${x.id} data-step=${x.id}>
           <button type="button" class="avc-rh" aria-expanded=${isOpen} onClick=${() => setOpen(isOpen ? null : x.id)}>
             <span class=${`avc-dot ${x.tone}`}></span>
-            <span class="avc-name">${m.title}<span class="avc-i" data-tip=${`${m.tip}. ${x.detail}`}>i</span></span>
+            <span class="avc-name">${m.title}<span class="avc-i" data-tip=${`${tipOf(x.id, words)}${x.detail}`}>i</span></span>
             <span class="avc-val">${x.value}</span><span class="avc-chev" aria-hidden="true">›</span>
           </button>
           ${isOpen ? html`<div class="avc-rb">

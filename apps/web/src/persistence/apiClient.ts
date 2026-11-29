@@ -1075,6 +1075,8 @@ export interface ReadinessWords {
   findings: string;
   keyDate: string;
   ledBy: string;
+  /** The framework's own clause for a record kind (policy, finding, vendor, audit, risk). */
+  refs?: Record<string, string>;
 }
 
 /** The next external audit: the date everything aims at. */
