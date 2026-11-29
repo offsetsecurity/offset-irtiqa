@@ -197,13 +197,13 @@ export function AuditTrail({ itemLabel }: { itemLabel: string }): VNode {
       </div>
 
       <div class="toolbar">
-        <input type="search" placeholder="Search actions, people, records, addresses…"
+        <input type="search" aria-label="Search the audit trail" placeholder="Search actions, people, records, addresses…"
           value=${typed} onInput=${(e: Event) => onType((e.target as HTMLInputElement).value)} />
-        <select value=${person} onChange=${(e: Event) => setPerson((e.target as HTMLSelectElement).value)}>
+        <select aria-label="Person" value=${person} onChange=${(e: Event) => setPerson((e.target as HTMLSelectElement).value)}>
           <option value="">Everyone</option>
           ${(choices?.people ?? []).map((p) => html`<option value=${p}>${p === "anonymous" ? "Unknown user" : p}</option>`)}
         </select>
-        <select value=${action} onChange=${(e: Event) => setAction((e.target as HTMLSelectElement).value)}>
+        <select aria-label="Action" value=${action} onChange=${(e: Event) => setAction((e.target as HTMLSelectElement).value)}>
           <option value="">All actions</option>
           ${(choices?.actions ?? []).map((a) => html`<option value=${a}>${a}</option>`)}
         </select>

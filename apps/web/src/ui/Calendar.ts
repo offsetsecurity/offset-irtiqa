@@ -115,7 +115,7 @@ export function Calendar(): VNode {
       </div>
       <div class="toolbar" style="margin-top:12px">
         <span class="muted">Looking ahead</span>
-        <select value=${String(days)}
+        <select aria-label="Looking ahead" value=${String(days)}
                 onChange=${(e: Event) => setDays(Number((e.target as HTMLSelectElement).value))}>
           <option value="30">30 days</option>
           <option value="90">90 days</option>

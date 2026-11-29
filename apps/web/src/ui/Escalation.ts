@@ -144,11 +144,11 @@ export function Escalation({ canEdit }: { canEdit: boolean }): VNode {
         <tbody>${chain.map((l, i) => html`<tr key=${i}>
           <td><span class="pill slate">${i + 1}</span></td>
           <td><b>${l.role}</b></td>
-          <td><input type="text" disabled=${!canEdit} value=${l.name} placeholder="Name"
+          <td><input type="text" aria-label=${`Name, level ${i + 1}`} disabled=${!canEdit} value=${l.name} placeholder="Name"
                 onInput=${(e: Event) => edit(i, { name: (e.target as HTMLInputElement).value })} /></td>
-          <td><input type="email" disabled=${!canEdit} value=${l.email} placeholder="name@company.com"
+          <td><input type="email" aria-label=${`Email, level ${i + 1}`} disabled=${!canEdit} value=${l.email} placeholder="name@company.com"
                 onInput=${(e: Event) => edit(i, { email: (e.target as HTMLInputElement).value })} /></td>
-          <td><input type="number" min="1" max="365" disabled=${!canEdit} value=${l.days}
+          <td><input type="number" aria-label=${`Days overdue, level ${i + 1}`} min="1" max="365" disabled=${!canEdit} value=${l.days}
                 onInput=${(e: Event) => edit(i, { days: Number((e.target as HTMLInputElement).value) })} /></td>
         </tr>`)}</tbody>
       </table></div>

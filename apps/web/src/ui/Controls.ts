@@ -77,6 +77,7 @@ function MaturityCell({
   return html`<div class="maturity-cell">
     <select
       class="maturity-select"
+      aria-label=${`Maturity of ${c.ref}`}
       style=${`border-color:${colour};color:${colour}`}
       value=${c.maturity === null ? "" : String(c.maturity)}
       title=${current ? current.note : "not scored yet"}
@@ -93,6 +94,7 @@ function MaturityCell({
     <span class="maturity-target muted" title="the level this one is aiming at">
       target
       <select
+        aria-label=${`Target maturity of ${c.ref}`}
         value=${String(target)}
         onChange=${(e: Event) =>
           void save(c.id, { target_maturity: Number((e.target as HTMLSelectElement).value) })}
@@ -231,16 +233,17 @@ export function Controls({ themes, themeLabel, itemLabel, canEdit, pack }: {
       <div class="toolbar">
         <input
           type="search"
+          aria-label=${`Search ${plural(itemLabel).toLowerCase()}`}
           placeholder=${`Search ${plural(itemLabel).toLowerCase()}…`}
           value=${q}
           onInput=${(e: Event) => setQ((e.target as HTMLInputElement).value)}
         />
-        <select value=${theme} onChange=${(e: Event) => setTheme((e.target as HTMLSelectElement).value)}>
+        <select aria-label=${plural(themeLabel)} value=${theme} onChange=${(e: Event) => setTheme((e.target as HTMLSelectElement).value)}>
           <option value="">All ${plural(themeLabel).toLowerCase()}</option>
           ${Object.entries(themes).map(([k, label]) => html`<option value=${k}>${label}</option>`)}
         </select>
         ${scoresMaturity
-          ? html`<select value=${status}
+          ? html`<select aria-label="Maturity level" value=${status}
                          onChange=${(e: Event) => setStatus((e.target as HTMLSelectElement).value)}>
               <option value="">All levels</option>
               <option value="unscored">Not scored</option>
@@ -250,7 +253,7 @@ export function Controls({ themes, themeLabel, itemLabel, canEdit, pack }: {
                 (l) => html`<option value=${`level:${l.level}`}>Level ${l.level} · ${l.name}</option>`,
               )}
             </select>`
-          : html`<select value=${status}
+          : html`<select aria-label="Status" value=${status}
                          onChange=${(e: Event) => setStatus((e.target as HTMLSelectElement).value)}>
               <option value="">All statuses</option>
               <option value="todo">Still to finish</option>
@@ -299,6 +302,7 @@ export function Controls({ themes, themeLabel, itemLabel, canEdit, pack }: {
                   ? html`<${MaturityCell} control=${c} canEdit=${canEdit} save=${save} />`
                   : canEdit
                     ? html`<select
+                        aria-label=${`Status of ${c.ref}`}
                         class=${`status-select ${STATUS_PILL[c.status]}`}
                         value=${c.status}
                         onChange=${(e: Event) =>
@@ -312,6 +316,7 @@ export function Controls({ themes, themeLabel, itemLabel, canEdit, pack }: {
                 ${canEdit
                   ? html`<input
                       class="owner-input"
+                      aria-label=${`Owner of ${c.ref}`}
                       placeholder="Unassigned"
                       value=${c.owner}
                       onBlur=${(e: Event) => {

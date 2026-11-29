@@ -731,10 +731,10 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
         </div>
       </div>
       <div class="toolbar reg-filters">
-        <input type="search" placeholder=${`Search ${midSentence(spec.plural)}…`} value=${q}
+        <input type="search" aria-label=${`Search ${midSentence(spec.plural)}`} placeholder=${`Search ${midSentence(spec.plural)}…`} value=${q}
                onInput=${(e: Event) => setQ((e.target as HTMLInputElement).value)} />
         ${otherFilters.map((f) => html`
-          <select value=${picked[f.key] ?? ""}
+          <select aria-label=${f.label} value=${picked[f.key] ?? ""}
                   onChange=${(e: Event) =>
                     setPicked((p) => ({ ...p, [f.key]: (e.target as HTMLSelectElement).value }))}>
             <option value="">${f.label}</option>
