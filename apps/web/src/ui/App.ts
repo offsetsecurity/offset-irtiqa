@@ -488,7 +488,12 @@ export function App(): VNode {
     tasks: { h1: "Tasks", sub: "The work outstanding, and who is doing it" },
     incidents: { h1: "Incidents", sub: "What happened, how bad, and where it stands" },
     findings: { h1: "Findings", sub: "Raised against you, and what closed them" },
-    auditor: { h1: "Auditor view", sub: "One page to walk your certification auditor through, in the order an ISO/IEC 27001 audit reads" },
+    auditor: {
+      h1: "Auditor view",
+      sub: /27001/.test(meta.pack.framework) || !meta.pack.readiness
+        ? "One page to walk your certification auditor through, in the order an ISO/IEC 27001 audit reads"
+        : `One page to walk your ${meta.pack.readiness.auditor} through, step by step`,
+    },
     reports: { h1: "Reports", sub: "Download a PDF of where things stand" },
     vendors: { h1: "Suppliers", sub: "Who you rely on, what they hold, and what they showed you" },
     training: { h1: "Training", sub: "Who was trained, on what, and when it is due again" },
@@ -718,7 +723,15 @@ export function App(): VNode {
             ? html`<${Users} me=${user} />`
             : route === "auditor"
             ? html`<${AuditorView} framework=${meta.pack.framework} isAuditor=${user.role === "auditor"}
-                     canSeeTrail=${user.role === "admin" || user.role === "auditor"} />`
+                     canSeeTrail=${user.role === "admin" || user.role === "auditor"}
+                     words=${{
+                       iso: /27001/.test(meta.pack.framework) || !meta.pack.readiness,
+                       auditor: meta.pack.readiness?.auditor ?? "auditor",
+                       keyDate: meta.pack.readiness?.keyDate ?? "audit",
+                       refs: meta.pack.readiness?.refs ?? {},
+                       frameworkShort: meta.pack.frameworkShort ?? meta.pack.framework,
+                     }}
+                     shown=${(r: string) => visible.includes(r as Route)} />`
             : route === "gaps"
             ? html`<${Gaps} themes=${meta.themes} itemLabel=${itemLabel}
                      canEdit=${canEdit} pack=${meta.pack} />`

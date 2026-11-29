@@ -54,26 +54,32 @@ test("Dashboard: the hero says where you stand, Up next leads to the plan, and e
   }
 });
 
-test("Auditor view: an ISO walk-through grouped by clause, with no SOC words", async ({ page }) => {
+test("Auditor view: a SAMA walk-through in the pack's own words, with no ISO or SOC words", async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, "auditor");
-  await expect(page.locator(".avc-head h2")).toContainText("certification audit");
+  // Go-live gate for 0.3.0: this SAMA product showed "certification audit" and ISO clauses.
+  await expect(page.locator(".avc-head h2")).toHaveText("SAMA assessment");
   for (const group of ["The management system", "Controls and evidence", "How it is run"]) {
     await expect(page.locator(".avc-group", { hasText: group })).toBeVisible();
   }
-  expect(await page.locator(".avc-row").count()).toBeGreaterThanOrEqual(12);
+  expect(await page.locator(".avc-row").count()).toBeGreaterThanOrEqual(10);
   const text = await page.locator(".avc").innerText();
   expect(text).not.toMatch(/SOC|CPA|criteria matrix|fieldwork|Trust Services/i);
+  expect(text).not.toMatch(/certification|Annex A|ISMS|Statement of Applicability|Clause \d/i);
+  // Steps for screens this product does not have are not offered.
+  for (const gone of ["scope", "method", "soa", "gaps"]) await expect(page.locator(`[data-step="${gone}"]`)).toHaveCount(0);
+  // A tip names the SAMA reference where the pack has one.
+  await expect(page.locator('[data-step="policies"] .avc-i')).toHaveAttribute("data-tip", /^SAMA CSF 3\.1\.3\. /);
   // A row opens, and its button goes to the screen behind it.
-  await page.locator('[data-step="soa"] .avc-rh').click();
-  await page.locator('[data-step="soa"] .avc-open').click();
-  await expect(page).toHaveURL(/#\/soa/);
+  await page.locator('[data-step="policies"] .avc-rh').click();
+  await page.locator('[data-step="policies"] .avc-open').click();
+  await expect(page).toHaveURL(/#\/policies/);
   // The walk-through bar: a way back, the step, and Next.
   const bar = page.locator(".walk");
   await expect(bar).toContainText("Back to the Auditor view");
-  await expect(bar).toContainText("Statement of Applicability");
+  await expect(bar).toContainText("Policies");
   await bar.getByRole("button", { name: /Next step/ }).click();
-  await expect(bar).not.toContainText("Statement of Applicability");
+  await expect(page).not.toHaveURL(/#\/policies/);
   await bar.getByRole("link", { name: /Back to the Auditor view/ }).click();
   await expect(page).toHaveURL(/#\/auditor/);
   await expect(page.locator(".walk")).toHaveCount(0);
