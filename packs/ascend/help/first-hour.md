@@ -5,7 +5,7 @@ better once they are done.
 
 ## 1. Add the people who will do the work
 
-**Users → Add someone.** Give each person the smallest role that lets them do
+**Users → Add person.** Give each person the smallest role that lets them do
 their job.
 
 | Role | Can do |
@@ -33,8 +33,9 @@ One minute.
 
 ## 4. Check the backup
 
-**Backups.** One is taken every night. Press **Download** on the newest one and
-keep that copy somewhere other than this server.
+**Backups.** One is taken every night. On a new install there is none yet:
+press **Take a backup now**, then **Download** it, and keep that copy somewhere
+other than this server.
 
 A backup that has never left the machine protects you from very little.
 

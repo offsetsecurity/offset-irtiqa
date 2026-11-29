@@ -26,7 +26,7 @@ across the network, give it a certificate first** — it refuses to start on a
 network address without one, because passwords would otherwise cross the
 network as readable text.
 
-**Settings → HTTPS certificate.** Ask your IT team for a certificate for the
+**Settings → HTTPS.** Ask your IT team for a certificate for the
 name people type to reach this server, from your company's own certificate
 authority. It is free, and every company computer already trusts it. Upload the
 `.pfx` file with its password, or the certificate and key as PEM files. It is
@@ -52,11 +52,12 @@ shown again.
 
 Nightly and automatic. The folder keeps the newest three backups of every kind
 together; the number is the `BACKUP_KEEP` setting. Each is one file holding the
-database and every evidence document.
+database and every evidence document, except the one taken before an update,
+which holds the database only (the list says "Database only").
 
 **Download one regularly and keep it off this machine.** Restoring is done from
-the Backups screen: it takes a backup of the present first, swaps the data while
-the product keeps running, and signs everybody out.
+the Backups screen: you type RESTORE to confirm, it takes a backup of the present
+first, swaps the data while the product keeps running, and signs everybody out.
 
 To move to a new server: install there, create the first account, then upload
 the backup and restore it. Keep the old `.env` too, or the mail password has to
@@ -65,13 +66,21 @@ be entered again.
 ## Updates
 
 **Settings → Updates.** Nothing is checked until somebody presses the button.
-An update takes a backup, downloads a release signed by Offset Security, checks
-the signature and the file hash, installs it, and puts the old version back if
-the new one does not answer.
+**Take a full backup by hand first and download it:** the update's own backup
+holds the database only. An update then takes that backup, downloads a release
+signed by Offset Security, checks the signature and the file hash, installs it,
+and puts the old version back if the new one does not answer. On first start the
+new version copies the database into the backups' `before-upgrade` folder
+before changing anything. On Docker, the button needs `COMPOSE_PROFILES=updates`
+in `.env`; the screen says so when it is missing.
 
 The server needs to reach `github.com` over HTTPS to check and download. A
 server with no internet updates the way it was installed: run the newer
-installer, or load the newer offline bundle.
+installer, or pull the newer image.
+
+An older version will not start on a database a newer one has changed. Going
+back a version means installing the older one and restoring the full backup you
+took before the update.
 
 ## Locked out
 
