@@ -39,7 +39,17 @@ The framework scales; the paperwork should too.
 No. It is where you record and show your work. The judgement on your maturity
 is made by SAMA, or by whoever assesses you on its behalf.
 
+**It says "Someone else changed this while you were editing it". What now?**
+Somebody saved the same record after you opened it. Nothing of theirs was
+overwritten and nothing of yours was saved. Reload the page to see their change,
+then make yours again.
+
+**What is the example data, and how do I remove it?**
+A made-up company loaded to show how things fit together. **Settings → Example
+data** says whether it is there; **Remove the example data** deletes only the
+examples and leaves everything you entered.
+
 **Why does the browser say "Not secure"?**
 The server has no certificate the browser trusts. An administrator fixes it
-for everyone under **Settings → HTTPS certificate**, with a certificate from
+for everyone under **Settings → HTTPS**, with a certificate from
 your IT team. It is free: you do not need to buy one.

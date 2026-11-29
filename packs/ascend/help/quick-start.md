@@ -28,9 +28,8 @@ enough to start.
 ## Put something in two registers
 
 - **Assets:** open the **Sample library** tab and add the ten that look like
-  yours. There are 98, including ones specific to the Saudi financial sector.
-- **Risks:** the same. There are 43 to react to, written for financial
-  services.
+  yours, including ones specific to the Saudi financial sector.
+- **Risks:** the same, with risks written for financial services to react to.
 
 Reacting to a list beats staring at a blank page, which is where most first
 attempts stop.
@@ -38,15 +37,16 @@ attempts stop.
 ## Score ten controls
 
 Open **Controls** and pick ten you know well. Read the guidance on each: what
-it is for, what level 3 looks like, and what an assessor looks for. Then set
+it is, what level 3 looks like, what to do and the records to keep. Then set
 the level that is true today, from 0 to 5.
 
-Ten honest scores today beat 136 hopeful ones next month.
+Ten honest scores today beat 168 hopeful ones next month.
 
 ## Attach one piece of proof
 
-**Evidence → Add.** Attach a file, date it, and link it to a control. That is
-the loop you will repeat for the rest of the programme: score, fix, prove.
+Open a control and use **Upload a file** (or **Link something I already have**).
+Date it, and it is linked to that control. That is the loop you will repeat for
+the rest of the programme: score, fix, prove.
 
 ## Tomorrow
 

@@ -137,8 +137,9 @@ audit on compliance against the required maturity level.
 
 ## In Offset Irtiqa
 
-- **Controls** holds all 136 controls, numbered as SAMA numbers them, each with
-  its maturity level, target, owner, evidence and guidance.
+- **Controls** holds SAMA's 32 subdomains and their 136 controls (168 items),
+  numbered as SAMA numbers them, each with its maturity level, target, owner,
+  evidence and guidance.
 - **Plan** walks the same ground one step at a time.
 - The **Maturity assessment** report is the picture SAMA's self-assessment asks
   for.
