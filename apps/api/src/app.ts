@@ -168,6 +168,15 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     reply.header("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   });
 
+  // Every answer from the API holds the organisation's own records: no
+  // browser cache or proxy may keep a copy (go-live gate for 0.3.0, check
+  // B10d). A route that sets its own Cache-Control keeps it; the page's
+  // files are cached by their own rules below.
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (request.url.startsWith("/api/") && !reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
+    return payload;
+  });
+
   // A JSON body that says up front it is over the limit is refused before a
   // byte is used (G9 of the go-live gate, 27 Nov 2026; N1 in Offset Assure):
   // before, a client sending several megabytes to sign-in was told nothing.
