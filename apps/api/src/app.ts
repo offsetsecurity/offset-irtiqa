@@ -51,6 +51,27 @@ import { startBodyTimer, stopBodyTimer } from "./lib/long-request.js";
 /** The most a JSON request may carry. Uploads have their own, larger limit. */
 const JSON_BODY_LIMIT = 2 * 1024 * 1024;
 
+/**
+ * How much of a refused, too-large body the server reads and throws away so
+ * the sender still gets its 413. Past this the connection is closed: without
+ * a cap anyone could declare a gigabyte and make the server take it in at full
+ * speed until the body time limit (go-live gate for 0.3.0, Critic S6).
+ */
+const DRAIN_LIMIT = 16 * 1024 * 1024;
+
+/** Reads and drops the rest of a refused body, closing the connection past DRAIN_LIMIT. */
+const draining = new WeakSet<object>();
+function drainRefusedBody(raw: import("node:http").IncomingMessage): void {
+  if (draining.has(raw)) return;
+  draining.add(raw);
+  let taken = 0;
+  raw.on("data", (chunk: Buffer) => {
+    taken += chunk.length;
+    if (taken > DRAIN_LIMIT) raw.destroy();
+  });
+  raw.resume();
+}
+
 /** All a session signed in with a temporary password may reach. */
 const MUST_CHANGE_ALLOWED = new Set([
   "/api/v1/auth/me",
@@ -188,8 +209,9 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     const json = String(request.headers["content-type"] ?? "").toLowerCase().startsWith("application/json");
     if (json && declared > JSON_BODY_LIMIT) {
       // The rest of the body is read and thrown away, so a client that sends the whole
-      // body before it reads the answer (Node's fetch does) finishes sending and gets the 413.
-      request.raw.resume();
+      // body before it reads the answer (Node's fetch does) finishes sending and gets the 413;
+      // only up to DRAIN_LIMIT, then the connection is closed.
+      drainRefusedBody(request.raw);
       throw new HttpError(413, "This request is too large to save.");
     }
   });
@@ -265,12 +287,12 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
       // declared up front): read and drop the rest, so a client that sends it
       // all before reading the answer still gets the 413.
       if (status === 413) {
-        request.raw.resume();
+        drainRefusedBody(request.raw);
         // Fastify asks for the connection to be closed after a body it could
         // not read; with a client still sending, that close throws the 413
         // away. For a body with no declared length the rest is drained
-        // instead. Either way, the body time limit (BODY_TIMEOUT_MS) ends a
-        // client that keeps sending, so a huge body cannot hold the server.
+        // instead, up to DRAIN_LIMIT; past it, and past the body time limit
+        // (BODY_TIMEOUT_MS), the connection is closed.
         if (request.headers["content-length"] === undefined) reply.removeHeader("connection");
       }
       return reply.code(status).send({ error: (err as Error).message });
