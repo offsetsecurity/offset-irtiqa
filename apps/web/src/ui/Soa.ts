@@ -186,9 +186,9 @@ export function Soa({ themes, itemLabel, canEdit, pack }: {
 
     <div class="card pad">
       <div class="toolbar">
-        <input type="search" placeholder="Search the statement…" value=${q}
+        <input type="search" aria-label="Search the statement" placeholder="Search the statement…" value=${q}
                onInput=${(e: Event) => setQ((e.target as HTMLInputElement).value)} />
-        <select value=${filter}
+        <select aria-label="Show" value=${filter}
                 onChange=${(e: Event) => setFilter((e.target as HTMLSelectElement).value as Filter)}>
           <option value="all">All ${itemLabel.toLowerCase()}s</option>
           <option value="included">Applicable only</option>
@@ -231,7 +231,7 @@ export function Soa({ themes, itemLabel, canEdit, pack }: {
               </td>
               <td>
                 ${canEdit
-                  ? html`<select class=${`status-select ${excluded(c) ? "slate" : "green"}`}
+                  ? html`<select aria-label=${`Applies: ${c.ref}`} class=${`status-select ${excluded(c) ? "slate" : "green"}`}
                             value=${excluded(c) ? "no" : "yes"}
                             onChange=${(e: Event) => {
                               const yes = (e.target as HTMLSelectElement).value === "yes";

@@ -223,13 +223,13 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
 
     <div class="card pad">
       <div class="toolbar">
-        <input type="search" placeholder="Search risks…" value=${q}
+        <input type="search" aria-label="Search risks" placeholder="Search risks…" value=${q}
                onInput=${(e: Event) => setQ((e.target as HTMLInputElement).value)} />
-        <select value=${status} onChange=${(e: Event) => setStatus((e.target as HTMLSelectElement).value)}>
+        <select aria-label="Status" value=${status} onChange=${(e: Event) => setStatus((e.target as HTMLSelectElement).value)}>
           <option value="">All statuses</option>
           ${RISK_STATUSES.map((s) => html`<option value=${s}>${s}</option>`)}
         </select>
-        <select value=${band} onChange=${(e: Event) => setBand((e.target as HTMLSelectElement).value)}>
+        <select aria-label="Band" value=${band} onChange=${(e: Event) => setBand((e.target as HTMLSelectElement).value)}>
           <option value="">All bands</option>
           ${BANDS.map((b) => html`<option value=${b} style="text-transform:capitalize">${b}</option>`)}
         </select>
