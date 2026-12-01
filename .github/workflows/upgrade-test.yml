@@ -12,6 +12,10 @@ on:
       new:
         description: "The release to upgrade to, e.g. v0.2.37"
         required: true
+      stop_first:
+        description: "Stop the running copy before upgrading, as Update from Settings does"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,6 +32,7 @@ jobs:
       OLD: ${{ inputs.old }}
       NEW: ${{ inputs.new }}
       REPO: ${{ github.repository }}
+      STOP_FIRST: ${{ inputs.stop_first }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Download both installers
@@ -40,12 +45,18 @@ jobs:
           gh release download $env:NEW -R $env:REPO -p "*-setup.exe" -O new-setup.exe
       - name: Install the old one, add data, upgrade, check
         shell: pwsh
-        run: ./deploy/windows/upgrade-test.ps1 -Old "$PWD/old-setup.exe" -New "$PWD/new-setup.exe" -Version $env:NEW.TrimStart("v")
+        run: ./deploy/windows/upgrade-test.ps1 -Old "$PWD/old-setup.exe" -New "$PWD/new-setup.exe" -Version $env:NEW.TrimStart("v") -StopFirst:($env:STOP_FIRST -eq 'true')
+      # upload-artifact needs one folder above every file, so the product's logs are copied in first.
+      - if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force product-logs | Out-Null
+          Copy-Item "C:\ProgramData\Offset Security\*\logs\*" product-logs -ErrorAction SilentlyContinue
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: upgrade-test-logs
           path: |
             *-install.log
-            C:\ProgramData\Offset Security\*\logs
+            product-logs
           retention-days: 7
