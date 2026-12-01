@@ -17,7 +17,7 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-11-27
+## [0.3.0] - 2026-12-01
 
 New features. Nothing you rely on is taken away, and your data moves across on
 its own when you update.
@@ -35,11 +35,16 @@ its own when you update.
   SAMA assessor would find today.
 - **Dashboard:** the path to the next SAMA assessment, the assessor's view, a
   readiness forecast and who is carrying the work.
+- **Auditor view speaks SAMA:** the SAMA assessment, the assessor and SAMA CSF
+  references, with no steps for screens this product does not have.
+- **Help matches the screens:** what the backup before an update holds, going
+  back a version, adding evidence from a control, the 168 scored items (32
+  subdomains and their 136 controls), and two new answers.
 
 ### Security
-Fixes from the security check and the go-live check of this release, 26 and 27
-November 2026. Nothing critical or high was found; the four medium findings
-are the first four below.
+Fixes from the security check and the go-live check of this release, 26
+November to 1 December 2026. Nothing critical or high was found; the medium
+findings are the first four below, and the field names and Auditor view words.
 - **A slow or stalled request is cut off.** A connection that says nothing for
   five minutes is closed, a request body must arrive within ten minutes, and
   one whole request within an hour. Only an administrator's backups may take
@@ -58,8 +63,11 @@ are the first four below.
   slowly as any other; a body too large to save is answered "too large"; odd
   register names are refused; eleven missing database indexes; big lists can
   be asked for one page at a time (`limit`, `offset`); the page may embed
-  nothing from other sites (Cross-Origin-Embedder-Policy); two package warnings
-  cleared.
+  nothing from other sites (Cross-Origin-Embedder-Policy); no browser or proxy
+  keeps a copy of an answer (no-store); a refused, too-large body is read only
+  so far; the old licence-key settings are gone; two package warnings cleared.
+- **Every search box, filter and list field has a name** a screen reader can
+  read out (WCAG 2.2 AA).
 - **HTTPS accepts TLS 1.2 or later and strong ciphers only,** set in the
   product itself, so a server setting cannot lower them. Also after a new
   certificate is put on the running server.
