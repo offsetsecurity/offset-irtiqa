@@ -245,14 +245,9 @@ begin
     Result := ExpandConstant('{param:port|8080}');
 end;
 
-{ The port this install will actually answer on.
-
-  From .env when there is one, because an upgrade keeps the port it was given
-  and somebody has that address bookmarked. From the page, or /PORT=, on a
-  first install. The browser shortcut is built from this: it used to be
-  hardcoded to 8080, which was wrong for every install that chose anything
-  else. }
-function InstalledPort(): String;
+{ The port an existing install answers on, from its .env; empty when there
+  is no install yet. }
+function EnvPort(): String;
 var
   Lines: TArrayOfString;
   I: Integer;
@@ -266,6 +261,18 @@ begin
         application when a file has two of them. }
       if Pos('PORT=', Lines[I]) = 1 then
         Result := Trim(Copy(Lines[I], 6, Length(Lines[I])));
+end;
+
+{ The port this install will actually answer on.
+
+  From .env when there is one, because an upgrade keeps the port it was given
+  and somebody has that address bookmarked. From the page, or /PORT=, on a
+  first install. The browser shortcut is built from this: it used to be
+  hardcoded to 8080, which was wrong for every install that chose anything
+  else. }
+function InstalledPort(): String;
+begin
+  Result := EnvPort();
   if Result = '' then
     Result := ChosenPort();
 end;
@@ -348,6 +355,13 @@ begin
     Result := False;
     exit;
   end;
+
+  { On an upgrade the port is usually busy with this product itself: the copy
+    being upgraded is still running, and is stopped in PrepareToInstall, after
+    this page. Asking then was wrong, and an unattended upgrade
+    (/VERYSILENT /SUPPRESSMSGBOXES) took the default answer and stopped with
+    nothing installed (0.3.0 upgrade test, 1 Dec 2026). }
+  if IntToStr(Port) = EnvPort() then exit;
 
   if not PortIsFree(Port) then
   begin
