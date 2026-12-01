@@ -7,12 +7,18 @@
   Windows runner. Do not run it on a computer that has the product installed.
 
     upgrade-test.ps1 -Old OffsetAssure-0.2.36-setup.exe -New OffsetAssure-0.2.37-setup.exe -Version 0.2.37
+
+  -StopFirst stops the running copy before the new installer runs, as Update
+  from Settings does. Without it the new installer runs over a running copy,
+  as a person or a script running the installer by hand does; installers up
+  to 0.3.0 stop there with "port in use" when run unattended.
 #>
 param(
   [Parameter(Mandatory)] [string]$Old,
   [Parameter(Mandatory)] [string]$New,
   [Parameter(Mandatory)] [string]$Version,
-  [int]$Port = 8080
+  [int]$Port = 8080,
+  [switch]$StopFirst
 )
 $ErrorActionPreference = "Stop"
 
@@ -63,6 +69,13 @@ Expect ((Call "POST" "/api/v1/auth/login" "{""username"":""upgrade"",""password"
 Expect ((Call "POST" "/api/v1/risks" "{""title"":""Kept across the upgrade"",""likelihood"":3,""impact"":4}").code -eq 201) "a risk is added on the old version"
 Expect ((Call "POST" "/api/v1/evidence" "{""name"":""Evidence kept across the upgrade"",""collectedDate"":null}").code -eq 201) "evidence is added on the old version"
 
+if ($StopFirst) {
+  Write-Host "  stopping the running copy first, as Update from Settings does"
+  Get-ScheduledTask | Where-Object { $_.TaskName -match '^Offset ' -and $_.TaskName -notmatch 'updater' } | Stop-ScheduledTask
+  $holder = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($holder) { Stop-Process -Id $holder.OwningProcess -Force -ErrorAction SilentlyContinue }
+  for ($i = 0; $i -lt 30 -and (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+}
 Install-Setup $New "new-install.log"
 Wait-Ready
 Remove-Item jar.txt -ErrorAction SilentlyContinue
