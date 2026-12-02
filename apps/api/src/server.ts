@@ -41,7 +41,7 @@ async function main(): Promise<void> {
         `Pick one:\n\n` +
         `  HOST=127.0.0.1            only this machine can reach it (default).\n` +
         `                            Then sign in on this machine and upload a\n` +
-        `                            certificate under Settings -> HTTPS certificate.\n` +
+        `                            certificate under Settings -> HTTPS.\n` +
         `  TLS_CERT_FILE=... and TLS_KEY_FILE=...\n` +
         `                            serve HTTPS directly\n` +
         `  ALLOW_INSECURE_NETWORK=true\n` +
