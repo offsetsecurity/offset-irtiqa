@@ -39,12 +39,12 @@ to reset it.
 ## Backups
 
 One is taken automatically every night. The folder keeps the newest three
-backups in all, whether taken at night, by hand, or before an update or a
-restore; older ones are deleted. Each is a single file. A nightly, manual or
-before-a-restore backup holds the database **and** every evidence document. The
-one taken before an update holds the **database only**: the Backups list says
-"Database only". It still counts in the three, so take and download a full
-backup by hand before you update.
+full backups, whether taken at night, by hand or before a restore; older ones
+are deleted. Each is a single file holding the database **and** every evidence
+document. The copy taken before an update holds the **database only**: the
+Backups list says "Database only". The newest one is kept on its own and does
+not count in the three. Still take and download a full backup by hand before
+you update.
 
 **Backups** lets an administrator take one now, download one, upload one, and
 restore one. Restoring asks you to type RESTORE, replaces everything, takes a

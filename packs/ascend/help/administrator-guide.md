@@ -50,10 +50,12 @@ shown again.
 
 ## Backups
 
-Nightly and automatic. The folder keeps the newest three backups of every kind
-together; the number is the `BACKUP_KEEP` setting. Each is one file holding the
-database and every evidence document, except the one taken before an update,
-which holds the database only (the list says "Database only").
+Nightly and automatic. The folder keeps the newest three full backups, whether
+taken at night, by hand or before a restore; the number is the `BACKUP_KEEP`
+setting. Each is one file holding the database and every evidence document.
+The copy taken before an update holds the database only (the list says
+"Database only"); the newest one is kept on its own and does not count in the
+three.
 
 **Download one regularly and keep it off this machine.** Restoring is done from
 the Backups screen: you type RESTORE to confirm, it takes a backup of the present

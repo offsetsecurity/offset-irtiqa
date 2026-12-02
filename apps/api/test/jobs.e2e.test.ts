@@ -161,7 +161,7 @@ maybe("background jobs", () => {
     expect(rows.map((r) => r.sid)).toEqual(["live"]);
   });
 
-  it("writes a backup and keeps only the newest few, of every kind", async () => {
+  it("writes a backup and keeps only the newest few full ones", async () => {
     const dir = resolve(process.cwd(), "./backups");
     await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
@@ -188,16 +188,47 @@ maybe("background jobs", () => {
 
     const left = await readdir(dir);
     const backups = left.filter((f) => /^(offset|manual|pre-restore|pre-update|uploaded)-.*\.db$/.test(f));
-    expect(backups).toHaveLength(config.BACKUP_KEEP);
+    // BACKUP_KEEP full backups, plus the copy taken before the last update,
+    // which is kept apart from the count.
+    expect(backups).toHaveLength(config.BACKUP_KEEP + 1);
     // The fresh one, then the newest by file time: the upload, then the nightly before it.
     expect(backups.filter((f) => !older.includes(f))).toHaveLength(1);
     expect(backups).toContain("uploaded-2019-01-01.db");
     expect(backups).toContain("offset-2020-01-05.db");
+    expect(backups).toContain("pre-update-0.1.0-2020-01-03.db");
     // Every other kind went, with SQLite's leftovers.
     expect(left).not.toContain("manual-2020-01-02.db");
-    expect(left).not.toContain("pre-update-0.1.0-2020-01-03.db");
     expect(left).not.toContain("offset-2020-01-01.db-shm");
     expect(left).toContain("notes.txt");
+
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("keeps the copy taken before an update apart from the full backups it keeps", async () => {
+    // The copy taken before an update holds the database only, so it must not
+    // push a full nightly backup out of the BACKUP_KEEP kept (0.3.0 go-live,
+    // Help check). The newest such copy is kept on its own; older ones go.
+    const dir = resolve(process.cwd(), "./backups");
+    await rm(dir, { recursive: true, force: true });
+    await mkdir(dir, { recursive: true });
+    const files = [
+      "pre-update-0.2.0-2020-03-01.db",
+      ...Array.from({ length: config.BACKUP_KEEP }, (_, i) => `offset-2020-03-0${i + 2}.db`),
+      "pre-update-0.3.0-2020-03-09.db",
+    ];
+    for (const [i, name] of files.entries()) {
+      const path = resolve(dir, name);
+      await writeFile(path, "old");
+      const at = new Date(Date.UTC(2020, 2, 1 + i));
+      await utimes(path, at, at);
+    }
+
+    const removed = await pruneBackups(["pre-update-0.3.0-2020-03-09.db"]);
+    const left = (await readdir(dir)).sort();
+    for (let i = 0; i < config.BACKUP_KEEP; i++) expect(left).toContain(`offset-2020-03-0${i + 2}.db`);
+    expect(left).toContain("pre-update-0.3.0-2020-03-09.db");
+    expect(removed).toEqual(["pre-update-0.2.0-2020-03-01.db"]);
+    expect(left).toHaveLength(config.BACKUP_KEEP + 1);
 
     await rm(dir, { recursive: true, force: true });
   });

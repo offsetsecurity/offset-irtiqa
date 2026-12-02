@@ -122,10 +122,11 @@ text. Downloading is itself recorded.
 
 ## Backups and recovery
 
-- A backup is taken **every night**. The newest three backups are kept,
-  counting every kind together: nightly, taken by hand, and made before a
-  restore or an update. The number is a setting. Each is one file holding the
-  database and every evidence document.
+- A backup is taken **every night**. The newest three full backups are kept:
+  nightly, taken by hand, and made before a restore. The number is a setting.
+  Each is one file holding the database and every evidence document. The copy
+  made before an update holds the database only; the newest one is kept apart
+  from the three.
 - An administrator can take, download, upload and restore backups from the
   **Backups** screen.
 - **Restoring takes a backup of the present first**, then swaps the data while
