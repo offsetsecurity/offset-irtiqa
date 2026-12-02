@@ -142,7 +142,7 @@ export function Dashboard({ themes, themeLabel, itemLabel, pack, name = "" }: {
    * everything sitting in "Not Started" for ever. The spread of levels is the
    * same question asked of the data that actually exists.
    */
-  const LEVEL_COLOR = ["#97A0B1", "#D2333D", "#D75A12", "#C47A06", "#14915A", "#0f766e"];
+  const LEVEL_COLOR = ["#97A0B1", "#D2333D", "#D75A12", "#A15F00", "#14915A", "#0f766e"];
   const statusSlices = scoresMaturity
     ? [
         ...MATURITY_LEVELS.map((l) => ({

@@ -49,7 +49,7 @@ export const STATUS_PILL: Record<ControlStatus, string> = {
 
 export const STATUS_COLOR: Record<ControlStatus, string> = {
   implemented: "#14915A",
-  in_progress: "#C47A06",
+  in_progress: "#A15F00",
   not_started: "#97A0B1",
   not_applicable: "#3b82f6",
 };
@@ -57,7 +57,7 @@ export const STATUS_COLOR: Record<ControlStatus, string> = {
 /** CSF function accents. Falls back to the brand navy for other frameworks. */
 export const THEME_COLOR: Record<string, string> = {
   GV: "#5546C8",
-  ID: "#0891b2",
+  ID: "#0E7490",
   PR: "#2457D6",
   DE: "#7c3aed",
   RS: "#c2410c",
@@ -88,7 +88,7 @@ export function since(iso: string | null | undefined): string {
 
 export const RISK_BAND_COLOR: Record<string, string> = {
   critical: "#D2333D",
-  elevated: "#C47A06",
+  elevated: "#A15F00",
   acceptable: "#14915A",
 };
 

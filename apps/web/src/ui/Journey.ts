@@ -31,7 +31,7 @@ import { ProgressPanel, UpNext, InlineAction, AuditorToday, QuickWins } from "./
  */
 
 const GREEN = "#14915A";
-const AMBER = "#C47A06";
+const AMBER = "#A15F00";
 const GREY = "#97A0B1";
 const SLATE = "#D3D8E1";
 

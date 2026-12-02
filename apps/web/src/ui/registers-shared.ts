@@ -36,14 +36,14 @@ export const FINDING_TYPES = [
 ] as const;
 
 export const TONE: Record<string, string> = {
-  High: "#D2333D", Critical: "#D2333D", Medium: "#C47A06", Low: "#14915A",
-  Restricted: "#D2333D", Confidential: "#C47A06", Internal: "#566176", Public: "#14915A",
-  Open: "#C47A06", "In Progress": "#2457D6", Investigating: "#2457D6", Contained: "#0891b2",
+  High: "#D2333D", Critical: "#D2333D", Medium: "#A15F00", Low: "#14915A",
+  Restricted: "#D2333D", Confidential: "#A15F00", Internal: "#566176", Public: "#14915A",
+  Open: "#A15F00", "In Progress": "#2457D6", Investigating: "#2457D6", Contained: "#0E7490",
   Done: "#14915A", Closed: "#14915A", Resolved: "#14915A", Approved: "#14915A",
   Draft: "#566176", "In Review": "#2457D6",
-  Active: "#14915A", Prospective: "#566176", "Under review": "#C47A06", Exited: "#566176",
+  Active: "#14915A", Prospective: "#566176", "Under review": "#A15F00", Exited: "#566176",
   Completed: "#14915A", "Not started": "#566176", Failed: "#D2333D",
-  Planned: "#566176", "On track": "#14915A", "At risk": "#C47A06", Met: "#14915A",
+  Planned: "#566176", "On track": "#14915A", "At risk": "#A15F00", Met: "#14915A",
   Missed: "#D2333D", Cancelled: "#566176",
 };
 

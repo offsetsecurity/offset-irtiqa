@@ -372,7 +372,7 @@ const executiveSummary: ReportSpec = {
             ...MATURITY_LEVELS.map((lv, i) => ({
               label: `${lv.level} ${lv.name}`,
               value: m.byLevel[i] ?? 0,
-              color: ["#b91c1c", "#ea580c", "#d97706", "#2457D6", "#0891b2", "#16a34a"][i]!,
+              color: ["#b91c1c", "#ea580c", "#d97706", "#2457D6", "#0E7490", "#16a34a"][i]!,
             })),
             { label: "Not assessed", value: m.unscored, color: "#cbd5e1" },
           ])

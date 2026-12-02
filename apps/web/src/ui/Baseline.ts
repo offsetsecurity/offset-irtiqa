@@ -212,7 +212,7 @@ export function Baseline({ canEdit, itemLabel }: {
         </div>
         <div class="fn-body">
           <div class="fn-head"><span>Implementation described</span><b>${stated}</b></div>
-          ${bar(pct(stated, inScope.length), "#0891b2")}
+          ${bar(pct(stated, inScope.length), "#0E7490")}
           <div class="fn-note muted">${stated} of ${inScope.length} in scope</div>
         </div>
       </div>

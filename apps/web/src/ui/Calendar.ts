@@ -101,7 +101,7 @@ export function Calendar(): VNode {
             <div class="val">${data.counts.overdue}</div>
             <div class="delta">past their date</div>
           </div>
-          <div class="card pad stat" style="border-left:3px solid #C47A06;box-shadow:none">
+          <div class="card pad stat" style="border-left:3px solid #A15F00;box-shadow:none">
             <div class="lbl">Next 30 days</div>
             <div class="val">${data.counts.soon}</div>
             <div class="delta">coming up</div>
