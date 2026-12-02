@@ -110,7 +110,7 @@ export function heatmap(
   const shade = (score: number): string => {
     if (score >= 20) return "#D2333D";
     if (score >= 12) return "#D75A12";
-    if (score >= 6) return "#C47A06";
+    if (score >= 6) return "#A15F00";
     return "#14915A";
   };
 
@@ -159,7 +159,7 @@ export function themeGrid(
   const shade = (p: number): string => {
     if (p >= 80) return "#14915A";
     if (p >= 60) return "#65a30d";
-    if (p >= 40) return "#C47A06";
+    if (p >= 40) return "#A15F00";
     if (p >= 20) return "#D75A12";
     return "#D2333D";
   };

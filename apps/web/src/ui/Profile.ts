@@ -182,19 +182,19 @@ export function Profile({ canEdit, itemLabel }: {
         <div class="section-title"><h2>Target profile progress</h2></div>
         <div class="stack-bar">
           ${segment(implemented, "#14915A", "At target")}
-          ${segment(inProgress, "#C47A06", "In progress")}
+          ${segment(inProgress, "#A15F00", "In progress")}
           ${segment(notStarted, "#D3D8E1", "Not started")}
         </div>
         <div class="legend" style="flex-direction:row;gap:18px;margin-top:10px">
           <div><span class="dot" style="background:#14915A"></span>${implemented} at target</div>
-          <div><span class="dot" style="background:#C47A06"></span>${inProgress} in progress</div>
+          <div><span class="dot" style="background:#A15F00"></span>${inProgress} in progress</div>
           <div><span class="dot" style="background:#D3D8E1"></span>${notStarted} not started</div>
         </div>
 
         <div class="section-title" style="margin:22px 0 12px"><h2>Profile written up</h2></div>
         <div class="fn-body" style="margin-bottom:14px">
           <div class="fn-head"><span>Current state described</span><b>${pct(described, rows.length)}%</b></div>
-          ${bar(pct(described, rows.length), "#0891b2")}
+          ${bar(pct(described, rows.length), "#0E7490")}
           <div class="fn-note muted">${described} of ${rows.length} ${items}</div>
         </div>
         <div class="fn-body">
@@ -210,7 +210,7 @@ export function Profile({ canEdit, itemLabel }: {
           <span class="muted" style="font-size:12px">${gaps.length} open</span>
         </div>
         <div class="pri-grid">
-          ${[["High", "#D2333D"], ["Medium", "#C47A06"], ["Low", "#566176"]].map(
+          ${[["High", "#D2333D"], ["Medium", "#A15F00"], ["Low", "#566176"]].map(
             ([name, colour]) => html`
               <div class="pri-tile" style=${`--tile:${colour}`}>
                 <div class="pri-n">${byPriority(name!)}</div>
