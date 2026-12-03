@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { html } from "./html.js";
 import { heatmap } from "./charts.js";
 import { Modal, Field } from "./Modal.js";
 import {
   risks, riskToInput, RISK_STATUSES, RISK_TREATMENTS, pack,
-  type Risk, type RiskInput, type RiskBand,
+  type Risk, type RiskInput, type RiskBand, type RiskSummary,
 } from "../persistence/apiClient.js";
 import { RISK_BAND_COLOR, since, plural } from "./format.js";
 import { LinkPicker } from "./LinkPicker.js";
@@ -14,6 +14,11 @@ import { suggestControls } from "./suggest.js";
 import type { LinkOption } from "./Register.js";
 
 const BANDS: RiskBand[] = ["critical", "elevated", "acceptable"];
+/** Rows per page when the server pages the register. */
+const PAGE = 100;
+/** Above this many risks the register is paged by the server (0.3.1 item 7). */
+const BIG = 1000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCORES = [1, 2, 3, 4, 5];
 
 const blank = (): RiskInput => ({
@@ -57,22 +62,92 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
     return () => { live = false; };
   }, []);
 
-  async function reload(): Promise<void> {
-    const { risks: list } = await risks.list();
-    setRows(list);
+  /**
+   * Big-list mode (0.3.1 item 7): more than BIG risks are paged, searched and
+   * filtered by the server, and the heat map, the counts and the duplicate
+   * note come from the summary of the whole register. Below that the whole
+   * register is loaded and everything happens here, as before.
+   */
+  const [big, setBig] = useState<{ total: number; all: number; summary: RiskSummary } | null>(null);
+  const [sentQ, setSentQ] = useState("");
+  const [moreBusy, setMoreBusy] = useState(false);
+  /** A new search or filter's first page is on its way: Show more waits for it. */
+  const [pageBusy, setPageBusy] = useState(false);
+  /** A page that could not be read; the rows already shown stay. */
+  const [pageError, setPageError] = useState("");
+  /** Each load takes a number; a late answer to an older load is dropped. */
+  const current = useRef(0);
+
+  async function firstLoad(): Promise<void> {
+    const ticket = ++current.current;
+    const fresh = (): boolean => ticket === current.current;
+    const narrowed = Boolean(q.trim() || status || band);
+    const first = await risks.page({ limit: PAGE, q, status, band });
+    if (!fresh()) return;
+    if (first.all <= BIG) {
+      const all = first.all <= PAGE && !narrowed ? first.risks : (await risks.list()).risks;
+      if (!fresh()) return;
+      setBig(null);
+      setRows(all);
+      return;
+    }
+    const summary = await risks.summary();
+    if (!fresh()) return;
+    setSentQ(q);
+    setBig({ total: first.total, all: first.all, summary });
+    setRows(first.risks);
   }
+
+  /** Big-list mode: a page for the current search and filters, and a fresh summary. */
+  async function serverPage(offset: number): Promise<void> {
+    const ticket = ++current.current;
+    if (!offset) setPageBusy(true);
+    setPageError("");
+    let r: Awaited<ReturnType<typeof risks.page>>;
+    let summary: RiskSummary;
+    try {
+      [r, summary] = await Promise.all([risks.page({ limit: PAGE, offset, q: sentQ, status, band }), risks.summary()]);
+    } catch (err) {
+      if (ticket === current.current) { setPageError((err as Error).message); setPageBusy(false); }
+      return;
+    }
+    if (ticket !== current.current) return;
+    setPageBusy(false);
+    setBig({ total: r.total, all: r.all, summary });
+    setRows((prev) => {
+      if (!offset) return r.risks;
+      const have = new Set(prev.map((row) => row.id));
+      return [...prev, ...r.risks.filter((row) => !have.has(row.id))];
+    });
+  }
+
+  const reload = async (): Promise<void> => (big ? serverPage(0) : firstLoad());
 
   useEffect(() => {
     let live = true;
-    risks
-      .list()
-      .then((r) => live && setRows(r.risks))
+    firstLoad()
       .catch((err: Error) => live && setError(err.message))
       .finally(() => live && setLoading(false));
-    return () => { live = false; };
+    return () => { live = false; current.current++; };
   }, []);
 
+  useEffect(() => {
+    const t = setTimeout(() => setSentQ(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  useEffect(() => {
+    if (!big) return;
+    void serverPage(0);
+  }, [sentQ, status, band]);
+
+  async function showMore(): Promise<void> {
+    setMoreBusy(true);
+    try { await serverPage(rows.length); } finally { setMoreBusy(false); }
+  }
+
   const shown = useMemo(() => {
+    if (big) return rows;
     const needle = q.trim().toLowerCase();
     return rows.filter(
       (r) =>
@@ -83,17 +158,21 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
           r.category.toLowerCase().includes(needle) ||
           r.owner.toLowerCase().includes(needle)),
     );
-  }, [rows, q, status, band]);
+  }, [rows, q, status, band, big]);
 
-  /** Built from the rows on screen, so it always agrees with the table. */
+  /**
+   * Built from the rows on screen, so it always agrees with the table. A big
+   * register has only a page on screen: its heat map is the whole register's.
+   */
   const cells = useMemo(() => {
+    if (big) return big.summary.heatmap;
     const counts: Record<string, number> = {};
     for (const r of shown) {
       const key = `${r.impact}x${r.likelihood}`;
       counts[key] = (counts[key] ?? 0) + 1;
     }
     return counts;
-  }, [shown]);
+  }, [shown, big]);
 
   function open(risk: Risk | null): void {
     setEditing(risk);
@@ -113,10 +192,18 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
     if (!target || target.id === "thread" || !rows.length) return;
     const row = rows.find((r) => r.id === target.id || String(r.seq) === target.id);
     settle("risks");
-    if (!row) { setError("That risk is no longer in the register."); return; }
-    setOpened(target);
-    open(row);
-    if (target.fix) focusFix(target.fix);
+    const show = (found: Risk): void => {
+      setOpened(target);
+      open(found);
+      if (target.fix) focusFix(target.fix);
+    };
+    if (row) { show(row); return; }
+    // A big register has only a page loaded: read the risk on its own.
+    if (big && UUID.test(target.id)) {
+      risks.get(target.id).then((r) => show(r.risk)).catch(() => setError("That risk is no longer in the register."));
+      return;
+    }
+    setError("That risk is no longer in the register.");
   }, [target, rows]);
   const set = (patch: Partial<RiskInput>): void =>
     setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -170,24 +257,29 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
     score >= 20 ? "critical" : score >= 12 ? "elevated" : "acceptable";
 
   // Risks that share a title: usually one added twice, which splits its links in two.
-  const twins = Object.values(rows.reduce<Record<string, Risk[]>>((acc, r) => {
-    const key = r.title.trim().toLowerCase();
-    (acc[key] ??= []).push(r);
-    return acc;
-  }, {})).filter((g) => g.length > 1);
+  const twins: { title: string; seqs: number[] }[] = big
+    ? big.summary.twins
+    : Object.values(rows.reduce<Record<string, Risk[]>>((acc, r) => {
+        const key = r.title.trim().toLowerCase();
+        (acc[key] ??= []).push(r);
+        return acc;
+      }, {})).filter((g) => g.length > 1).map((g) => ({ title: g[0]!.title, seqs: g.map((r) => r.seq) }));
+  /** The band and status numbers: the rows on screen, or the whole of a big register. */
+  const bandCount = (b: string): number => (big ? big.summary.byBand[b] ?? 0 : shown.filter((r) => r.band === b).length);
+  const statusCount = (s: string): number => (big ? big.summary.byStatus[s] ?? 0 : shown.filter((r) => r.status === s).length);
 
   return html`<>
     ${twins.length
       ? html`<div class="card pad dup-note" role="status" style="margin-bottom:16px">
           <b>${twins.length === 1 ? "One risk is" : `${twins.length} risks are`} in the register twice.</b>
-          ${twins.map((g) => html` <span>${g.map((r) => `#${r.seq}`).join(" and ")} are both "${g[0]!.title}".</span>`)}
+          ${twins.map((g) => html` <span>${g.seqs.map((n) => `#${n}`).join(" and ")} ${g.seqs.length === 2 ? "are both" : "are all"} "${g.title}".</span>`)}
           <span> Open the newer one and delete it, or rename it if it is a different risk.</span>
         </div>`
       : null}
     <div class="grid two" style="margin-bottom:16px">
       <div class="card pad">
         <div class="section-title"><h2>Inherent risk profile</h2>
-          <span class="muted" style="font-size:12px">${shown.length} plotted</span>
+          <span class="muted" style="font-size:12px">${big ? `All ${big.summary.total} plotted` : `${shown.length} plotted`}</span>
         </div>
         ${heatmap(cells, (impact, likelihood) => {
           setQ("");
@@ -206,7 +298,7 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
             <div>
               <span class="dot" style=${`background:${RISK_BAND_COLOR[b]}`}></span>
               <span style="text-transform:capitalize">${b}</span>
-              <b>${shown.filter((r) => r.band === b).length}</b>
+              <b>${bandCount(b)}</b>
             </div>`)}
         </div>
         <div class="section-title" style="margin:20px 0 12px"><h2>By status</h2></div>
@@ -215,7 +307,7 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
             <div>
               <span class="dot" style="background:#D3D8E1"></span>
               <span>${s}</span>
-              <b>${shown.filter((r) => r.status === s).length}</b>
+              <b>${statusCount(s)}</b>
             </div>`)}
         </div>
       </div>
@@ -223,7 +315,7 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
 
     <div class="card pad">
       <div class="toolbar">
-        <input type="search" aria-label="Search risks" placeholder="Search risks…" value=${q}
+        <input type="search" maxLength=${200} aria-label="Search risks" placeholder="Search risks…" value=${q}
                onInput=${(e: Event) => setQ((e.target as HTMLInputElement).value)} />
         <select aria-label="Status" value=${status} onChange=${(e: Event) => setStatus((e.target as HTMLSelectElement).value)}>
           <option value="">All statuses</option>
@@ -233,7 +325,7 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
           <option value="">All bands</option>
           ${BANDS.map((b) => html`<option value=${b} style="text-transform:capitalize">${b}</option>`)}
         </select>
-        <div class="toolbar-note muted">${shown.length} of ${rows.length}</div>
+        <div class="toolbar-note muted">${big ? `${shown.length} of ${big.total}` : `${shown.length} of ${rows.length}`}</div>
         ${canEdit
           ? html`<button class="btn primary" onClick=${() => open(null)}>Add risk</button>`
           : null}
@@ -271,6 +363,16 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
             </tr>`)}
         </tbody>
       </table>
+
+      ${pageError ? html`<div class="err" role="alert">${pageError}</div>` : null}
+      ${big && shown.length < big.total
+        ? html`<div class="reg-more">
+            <button type="button" class="btn" disabled=${moreBusy || pageBusy} onClick=${() => void showMore()}>
+              ${moreBusy ? "Loading…" : `Show ${Math.min(PAGE, big.total - shown.length)} more`}
+            </button>
+            <span class="muted">${big.total - shown.length} not shown yet</span>
+          </div>`
+        : null}
 
       ${shown.length === 0
         ? html`<p class="muted" style="padding:16px 4px">No risks match those filters.</p>`

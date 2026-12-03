@@ -75,7 +75,7 @@ maybe("big lists come in pages when asked", () => {
   it("G13: a page too big, or a band or freshness with a page, is refused plainly", async () => {
     expect((await get("/api/v1/risks?limit=501")).statusCode).toBe(400);
     expect((await get("/api/v1/assets?limit=0")).statusCode).toBe(400);
-    expect((await get("/api/v1/risks?limit=5&band=critical")).statusCode).toBe(400);
+    expect((await get("/api/v1/risks?limit=5&band=critical")).statusCode, "a band now pages in the database").toBe(200);
     expect((await get("/api/v1/evidence?limit=5&freshness=fresh")).statusCode).toBe(400);
   });
 });

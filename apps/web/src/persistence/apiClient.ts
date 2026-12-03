@@ -460,19 +460,32 @@ export const riskToInput = (r: Risk): RiskInput => ({
   controlIds: r.control_ids,
 });
 
+/** What the risk summary says about the whole register. */
+export interface RiskSummary {
+  byBand: Record<string, number>;
+  byStatus: Record<string, number>;
+  heatmap: Record<string, number>;
+  /** Titles held by more than one risk, with their numbers. */
+  twins: { title: string; seqs: number[] }[];
+  total: number;
+}
+
 export const risks = {
   list: () => api.get<{ risks: Risk[] }>("/api/v1/risks"),
+  /** One page, searched and filtered by the server. */
+  page: (p: { limit: number; offset?: number; q?: string; status?: string; band?: string }) => {
+    const params = new URLSearchParams({ limit: String(p.limit), offset: String(p.offset ?? 0) });
+    if (p.q?.trim()) params.set("q", p.q.trim());
+    if (p.status) params.set("status", p.status);
+    if (p.band) params.set("band", p.band);
+    return api.get<{ risks: Risk[]; total: number; all: number }>(`/api/v1/risks?${params.toString()}`);
+  },
+  get: (id: string) => api.get<{ risk: Risk }>(`/api/v1/risks/${id}`),
   create: (body: RiskInput) => api.post<{ risk: Risk }>("/api/v1/risks", body),
   update: (id: string, body: Partial<RiskInput>) =>
     api.patch<{ risk: Risk }>(`/api/v1/risks/${id}`, body),
   remove: (id: string) => api.delete<void>(`/api/v1/risks/${id}`),
-  summary: () =>
-    api.get<{
-      byBand: Record<string, number>;
-      byStatus: Record<string, number>;
-      heatmap: Record<string, number>;
-      total: number;
-    }>("/api/v1/risks/summary"),
+  summary: () => api.get<RiskSummary>("/api/v1/risks/summary"),
 };
 
 export type Freshness = "fresh" | "ageing" | "due" | "stale" | "unknown";

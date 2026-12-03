@@ -7,6 +7,7 @@ import { canRead, canWrite, requireAuth, assertCanWrite } from "../auth/rbac.js"
 import { audit } from "../audit/audit.js";
 import { badRequest, notFound, HttpError } from "../lib/errors.js";
 import { assertUnchanged, changedMeanwhile, versioned } from "../lib/record-version.js";
+import { searchText, searchWhere } from "../lib/search.js";
 
 const idParam = z.object({ id: z.string().uuid() });
 const score = z.number().int().min(1).max(5);
@@ -32,6 +33,13 @@ const riskBody = z.object({
 });
 
 const riskPatch = patchOf(riskBody);
+
+/** The band of the inherent score, in SQL, so a list can be filtered by it in the database. */
+const BAND_SQL = `case
+    when (r.likelihood * r.impact) >= 20 then 'critical'
+    when (r.likelihood * r.impact) >= 12 then 'elevated'
+    else 'acceptable'
+  end`;
 
 /** Inherent and residual scores, plus the band the heat map colours by. */
 const SCORES = `
@@ -92,6 +100,7 @@ export async function riskRoutes(app: FastifyInstance): Promise<void> {
         status: z.enum(STATUSES).optional(),
         band: z.enum(["critical", "elevated", "acceptable"]).optional(),
         owner: z.string().optional(),
+        q: searchText,
         limit: z.coerce.number().int().min(1).max(500).optional(),
         offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
       })
@@ -100,8 +109,9 @@ export async function riskRoutes(app: FastifyInstance): Promise<void> {
     // the whole list as before; a client may ask for one page, so the database
     // reads one page and not every row (a list of 5,000 was 2 to 3 MB; go-live
     // gate for 0.3.0, G13; the same as Offset Assure).
-    // A band is worked out after the read, so it cannot be paged in the database.
-    if (q.limit !== undefined && q.band) throw badRequest("Page a list or filter it by band, not both.");
+    // A risk register of more than 1,000 is searched and filtered here, a page
+    // at a time, rather than in the browser (0.3.1 item 7). The band is worked
+    // out in SQL, so it can be filtered with a page.
     const paged = q.limit !== undefined;
 
     const where: string[] = [];
@@ -114,24 +124,39 @@ export async function riskRoutes(app: FastifyInstance): Promise<void> {
       params.push(q.owner);
       where.push(`r.owner = $${params.length}`);
     }
+    if (q.band) {
+      params.push(q.band);
+      where.push(`${BAND_SQL} = $${params.length}`);
+    }
+    if (q.q) where.push(searchWhere(["r.title", "r.category", "r.owner"], q.q, params));
 
     const whereSql = where.length ? `where ${where.join(" and ")}` : "";
-    const page = paged ? `limit $${params.length + 1} offset $${params.length + 2}` : "";
-    const { rows } = await query<RiskRow>(
-      `select r.*, ${SCORES}, ${CONTROL_IDS}
-         from risks r
-        ${whereSql}
-        order by (r.likelihood * r.impact) desc, r.seq, r.id
-        ${page}`,
-      paged ? [...params, q.limit, q.offset ?? 0] : params,
-    );
+    const ORDER = "order by (r.likelihood * r.impact) desc, r.seq, r.id";
+    // A page is chosen by id first, so the scores and links are worked out
+    // for its rows only, not for every row before the sort.
+    const { rows } = paged
+      ? await query<RiskRow>(
+          `with page as (
+             select r.id, row_number() over (${ORDER}) as n
+               from risks r ${whereSql} ${ORDER}
+              limit $${params.length + 1} offset $${params.length + 2})
+           select r.*, ${SCORES}, ${CONTROL_IDS}
+             from page join risks r on r.id = page.id
+            order by page.n`,
+          [...params, q.limit, q.offset ?? 0],
+        )
+      : await query<RiskRow>(
+          `select r.*, ${SCORES}, ${CONTROL_IDS} from risks r ${whereSql} ${ORDER}`,
+          params,
+        );
 
     const hydrated = rows.map(hydrate);
     if (paged) {
       const total = (await query<{ n: number }>(`select count(*) as n from risks r ${whereSql}`, params)).rows[0]?.n ?? 0;
-      return { risks: hydrated, total: Number(total) };
+      const all = (await query<{ n: number }>("select count(*) as n from risks")).rows[0]?.n ?? 0;
+      return { risks: hydrated, total: Number(total), all: Number(all) };
     }
-    return { risks: q.band ? hydrated.filter((r) => r["band"] === q.band) : hydrated };
+    return { risks: hydrated };
   });
 
   /** Registered before /:id so the literal path wins. */
@@ -160,10 +185,19 @@ export async function riskRoutes(app: FastifyInstance): Promise<void> {
       heatmap[cell] = (heatmap[cell] ?? 0) + r.n;
     }
 
+    // Titles held by more than one risk (case and spacing aside): the screen
+    // warns about them without loading every risk.
+    const { rows: twinRows } = await query<{ title: string; seqs: string }>(
+      `select min(trim(title)) as title, json_group_array(seq) as seqs
+         from risks group by lower(trim(title)) having count(*) > 1
+        order by min(seq)`,
+    );
+
     return {
       byBand,
       byStatus,
       heatmap,
+      twins: twinRows.map((t) => ({ title: t.title, seqs: (JSON.parse(t.seqs) as number[]).sort((a, b) => a - b) })),
       total: Object.values(byStatus).reduce((a, b) => a + b, 0),
     };
   });
