@@ -8,6 +8,7 @@ import { audit } from "../audit/audit.js";
 import { notFound } from "../lib/errors.js";
 import { assertUnchanged, changedMeanwhile, versioned } from "../lib/record-version.js";
 import { removeAttachmentsOf } from "./attachments.js";
+import { searchText, searchWhere } from "../lib/search.js";
 
 /**
  * A CRUD register: list, read, create, update, delete, with link tables.
@@ -53,6 +54,13 @@ export interface RegisterSpec<T extends z.ZodRawShape> {
   links?: LinkSpec[];
   /** Default ordering, without the `order by`. */
   orderBy?: string;
+  /**
+   * Columns the search box looks in, the same as the screen's own search.
+   * Fixed here, so a column name never comes from a request.
+   */
+  search?: readonly string[];
+  /** Columns the screen filters on; each may be given as a query value. */
+  filters?: readonly string[];
   /**
    * Extra SQL columns for the list and read queries, e.g. an aggregate of a
    * child table. A column named `<name>_json` is parsed before it is returned,
@@ -130,23 +138,57 @@ export function registerRoutes<T extends z.ZodRawShape>(spec: RegisterSpec<T>) {
   const order = spec.orderBy ?? "t.seq";
 
   return async function routes(app: FastifyInstance): Promise<void> {
+    const listQuery = z.object({
+      limit: z.coerce.number().int().min(1).max(500).optional(),
+      offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+      q: searchText,
+      ...Object.fromEntries((spec.filters ?? []).map((c) => [c, z.string().max(200).optional()])),
+    });
+
     app.get(base, { preHandler: canRead }, async (request) => {
-      const q = z
-        .object({
-          limit: z.coerce.number().int().min(1).max(500).optional(),
-          offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
-        })
-        .parse(request.query);
-      // `limit` and `offset` are optional. The screens never send them and get
-      // the whole list as before; a client may ask for one page, so the database
-      // reads one page and not every row (a list of 5,000 was 2 to 3 MB; go-live
-      // gate for 0.3.0, G13; the same as Offset Assure).
-      if (q.limit !== undefined) {
-        const { rows } = await query<Record<string, unknown>>(`${select} order by ${order}, t.id limit $1 offset $2`, [q.limit, q.offset ?? 0]);
-        const total = (await query<{ n: number }>(`select count(*) as n from ${spec.table}`)).rows[0]?.n ?? 0;
-        return { [spec.path]: rows.map(hydrate), total: Number(total) };
+      const q = listQuery.parse(request.query) as { limit?: number; offset?: number; q?: string } & Record<string, unknown>;
+      // `limit` and `offset` are optional. Without them the list is whole, as
+      // before; with them the database reads one page (go-live gate for 0.3.0,
+      // G13). A screen with more than 1,000 rows pages, searches and filters
+      // here rather than in the browser (0.3.1 item 7).
+      const where: string[] = [];
+      const params: unknown[] = [];
+      if (q.q && spec.search?.length) where.push(searchWhere(spec.search.map((c) => `t.${c}`), q.q, params));
+      for (const c of spec.filters ?? []) {
+        const value = q[c];
+        if (typeof value !== "string" || !value) continue;
+        params.push(value);
+        where.push(`t.${c} = $${params.length}`);
       }
-      const { rows } = await query<Record<string, unknown>>(`${select} order by ${order}, t.id`);
+      const whereSql = where.length ? `where ${where.join(" and ")}` : "";
+
+      if (q.limit !== undefined) {
+        // The page is chosen by id first, so the counts and links below are
+        // worked out for its rows only, not for every row before the sort.
+        const n = params.length;
+        const { rows } = await query<Record<string, unknown>>(
+          `with page as (
+             select t.id, row_number() over (order by ${order}, t.id) as n
+               from ${spec.table} t ${whereSql}
+              order by ${order}, t.id
+              limit $${n + 1} offset $${n + 2})
+           ${select} join page on page.id = t.id order by page.n`,
+          [...params, q.limit, q.offset ?? 0],
+        );
+        const total = (await query<{ n: number }>(`select count(*) as n from ${spec.table} t ${whereSql}`, params)).rows[0]?.n ?? 0;
+        const all = (await query<{ n: number }>(`select count(*) as n from ${spec.table}`)).rows[0]?.n ?? 0;
+        // Every value of each filter column, over the whole register: the
+        // numbers on the screen's chips.
+        const counts: Record<string, Record<string, number>> = {};
+        for (const c of spec.filters ?? []) {
+          const { rows: byValue } = await query<{ v: string | null; n: number }>(
+            `select ${c} as v, count(*) as n from ${spec.table} group by ${c}`,
+          );
+          counts[c] = Object.fromEntries(byValue.map((r) => [String(r.v ?? ""), Number(r.n)]));
+        }
+        return { [spec.path]: rows.map(hydrate), total: Number(total), all: Number(all), counts };
+      }
+      const { rows } = await query<Record<string, unknown>>(`${select} ${whereSql} order by ${order}, t.id`, params);
       return { [spec.path]: rows.map(hydrate) };
     });
 

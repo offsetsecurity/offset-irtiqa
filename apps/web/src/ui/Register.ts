@@ -345,6 +345,11 @@ function overdue<T extends RegisterRow>(spec: RegisterSpec<T>, row: T, today: st
   return !(st && toneOf(String(row[st.key] ?? "")) === "good");
 }
 
+/** Rows per page when the server pages a register. */
+const PAGE = 100;
+/** Above this many rows a register is paged by the server (0.3.1 item 7). */
+const BIG = 1000;
+
 export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
   spec: RegisterSpec<T>;
   canEdit: boolean;
@@ -377,28 +382,108 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
 
+  /**
+   * Big-list mode (0.3.1 item 7): a register of more than BIG rows is paged,
+   * searched, filtered and counted by the server. Below that the whole list is
+   * loaded and everything happens here, exactly as before.
+   */
+  const [big, setBig] = useState<{ total: number; all: number; counts: Record<string, Record<string, number>> } | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  /** A new search or filter's first page is on its way: Show more waits for it. */
+  const [pageBusy, setPageBusy] = useState(false);
+  /** A page that could not be read; the rows already shown stay. */
+  const [pageError, setPageError] = useState("");
+  /** The search as the server last saw it: typed text waits 300 ms. */
+  const [sentQ, setSentQ] = useState("");
+
+  /**
+   * Every load takes a number; an answer that comes back after a newer load
+   * started (or after the screen moved to another register) is dropped, so a
+   * slow answer for an old search never replaces the rows of a new one.
+   */
+  const current = useRef(0);
+
+  async function firstLoad(): Promise<void> {
+    const ticket = ++current.current;
+    const fresh = (): boolean => ticket === current.current;
+    const pager = spec.api.page;
+    if (!pager) { const all = await spec.api.list(); if (fresh()) setRows(all); return; }
+    // The search and filters on screen go with the first request, so a list
+    // that has just grown past BIG keeps what the person had chosen.
+    const narrowed = Boolean(q.trim() || Object.values(picked).some(Boolean));
+    const first = await pager({ limit: PAGE, q, filters: picked });
+    if (!fresh()) return;
+    if (first.all <= BIG) {
+      const all = first.all <= PAGE && !narrowed ? first.rows : await spec.api.list();
+      if (!fresh()) return;
+      setBig(null);
+      setRows(all);
+      return;
+    }
+    setLateOnly(false);
+    setSentQ(q);
+    setBig({ total: first.total, all: first.all, counts: first.counts });
+    setRows(first.rows);
+  }
+
+  /** Big-list mode: a page for the current search and filters. */
+  async function serverPage(offset: number): Promise<void> {
+    const ticket = ++current.current;
+    if (!offset) setPageBusy(true);
+    setPageError("");
+    let r: Awaited<ReturnType<NonNullable<typeof spec.api.page>>>;
+    try {
+      r = await spec.api.page!({ limit: PAGE, offset, q: sentQ, filters: picked });
+    } catch (err) {
+      if (ticket === current.current) { setPageError((err as Error).message); setPageBusy(false); }
+      return;
+    }
+    if (ticket !== current.current) return;
+    setPageBusy(false);
+    setBig({ total: r.total, all: r.all, counts: r.counts });
+    setRows((prev) => {
+      if (!offset) return r.rows;
+      const have = new Set(prev.map((row) => row.id));
+      return [...prev, ...r.rows.filter((row) => !have.has(row.id))];
+    });
+  }
+
   useEffect(() => {
     let live = true;
-    spec.api
-      .list()
-      .then((r) => live && setRows(r))
+    firstLoad()
       .catch((err: Error) => live && setError(err.message))
       .finally(() => live && setLoading(false));
-    return () => { live = false; };
+    return () => { live = false; current.current++; };
   }, [spec.api]);
 
-  const reload = async (): Promise<void> => setRows(await spec.api.list());
+  useEffect(() => {
+    const t = setTimeout(() => setSentQ(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
 
-  const shown = useMemo(() => {
+  useEffect(() => {
+    if (!big) return;
+    void serverPage(0);
+  }, [sentQ, picked]);
+
+  const reload = async (): Promise<void> => (big ? serverPage(0) : firstLoad());
+
+  async function showMore(): Promise<void> {
+    setMoreBusy(true);
+    try { await serverPage(rows.length); } finally { setMoreBusy(false); }
+  }
+
+  /** The browser's own filter, used on a small list and on a big list's export. */
+  function matches(row: T): boolean {
     const needle = q.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (lateOnly && !overdue(spec, row, today)) return false;
-      for (const [key, value] of Object.entries(picked)) {
-        if (value && String(row[key] ?? "") !== value) return false;
-      }
-      return !needle || spec.searchText(row).toLowerCase().includes(needle);
-    });
-  }, [rows, q, picked, spec, lateOnly]);
+    if (lateOnly && !overdue(spec, row, today)) return false;
+    for (const [key, value] of Object.entries(picked)) {
+      if (value && String(row[key] ?? "") !== value) return false;
+    }
+    return !needle || spec.searchText(row).toLowerCase().includes(needle);
+  }
+
+  const shown = useMemo(() => (big ? rows : rows.filter(matches)), [rows, q, picked, spec, lateOnly, big]);
 
   function open(row: T | null): void {
     setEditing(row);
@@ -562,11 +647,16 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
     }
   }
 
-  /** The rows on screen, with the columns of the add form: what a person edits. */
-  function exportCsv(): void {
+  /**
+   * The rows that match, with the columns of the add form: what a person
+   * edits. A big list has only a page on screen, so the whole list is read
+   * once and the same search and filters applied.
+   */
+  async function exportCsv(): Promise<void> {
+    const matching = big ? (await spec.api.list()).filter(matches) : shown;
     const fields = spec.fields.filter((f) => !READ_ONLY.has(f.kind) && !DRAWN.has(f.kind));
     const headers = fields.map((f) => f.label);
-    const body = shown.map((row) => {
+    const body = matching.map((row) => {
       const input = spec.toInput(row);
       return fields.map((f) => {
         const value = input[f.key];
@@ -677,9 +767,14 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
    * Any other filter stays a drop-down beside the search.
    */
   const chipFilter = chipFilterOf(spec);
-  const late = rows.filter((r) => overdue(spec, r, today)).length;
+  // Overdue needs each register's own due date and finished states, which
+  // the server does not know: on a big list the chip is left out.
+  const late = big ? 0 : rows.filter((r) => overdue(spec, r, today)).length;
   const otherFilters = (spec.filters ?? []).filter((f) => f !== chipFilter);
-  const countOf = (o: string): number => (chipFilter ? rows.filter((r) => String(r[chipFilter.key] ?? "") === o).length : 0);
+  const countOf = (o: string): number =>
+    !chipFilter ? 0 : big ? big.counts[chipFilter.key]?.[o] ?? 0 : rows.filter((r) => String(r[chipFilter.key] ?? "") === o).length;
+  /** Rows in the whole register. */
+  const allCount = big ? big.all : rows.length;
   const chipOn = chipFilter ? picked[chipFilter.key] ?? "" : "";
   const filtered = Boolean(q.trim() || lateOnly || Object.values(picked).some(Boolean));
 
@@ -688,10 +783,10 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
 
     <div class="card reg">
       <div class="reg-top">
-        ${chipFilter && rows.length
+        ${chipFilter && allCount
           ? html`<div class="reg-chips" role="group" aria-label=${chipFilter.label}>
               <button type="button" class=${chipOn ? "" : "on"} aria-pressed=${!chipOn}
-                      onClick=${() => setPicked((p) => ({ ...p, [chipFilter.key]: "" }))}>All<b>${rows.length}</b></button>
+                      onClick=${() => setPicked((p) => ({ ...p, [chipFilter.key]: "" }))}>All<b>${allCount}</b></button>
               ${chipFilter.options.filter((o) => countOf(o) > 0 || chipOn === o).map((o) => html`
                 <button type="button" key=${o} class=${chipOn === o ? "on" : ""} aria-pressed=${chipOn === o}
                         data-tone=${toneOf(o)}
@@ -705,10 +800,10 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
                   </button>`
                 : null}
             </div>`
-          : html`<div class="reg-title">${rows.length ? `${rows.length} ${midSentence(rows.length === 1 ? spec.singular : spec.plural)}` : ""}</div>`}
+          : html`<div class="reg-title">${allCount ? `${allCount} ${midSentence(allCount === 1 ? spec.singular : spec.plural)}` : ""}</div>`}
         <div class="reg-actions">
           ${csv
-            ? html`<button type="button" class="btn ghost" onClick=${exportCsv}
+            ? html`<button type="button" class="btn ghost" onClick=${() => void exportCsv().catch((err: Error) => setImportError(err.message))}
                      title="The rows shown, as a spreadsheet">Export CSV</button>`
             : null}
           ${csv && canEdit
@@ -731,7 +826,7 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
         </div>
       </div>
       <div class="toolbar reg-filters">
-        <input type="search" aria-label=${`Search ${midSentence(spec.plural)}`} placeholder=${`Search ${midSentence(spec.plural)}…`} value=${q}
+        <input type="search" maxLength=${200} aria-label=${`Search ${midSentence(spec.plural)}`} placeholder=${`Search ${midSentence(spec.plural)}…`} value=${q}
                onInput=${(e: Event) => setQ((e.target as HTMLInputElement).value)} />
         ${otherFilters.map((f) => html`
           <select aria-label=${f.label} value=${picked[f.key] ?? ""}
@@ -740,7 +835,7 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
             <option value="">${f.label}</option>
             ${f.options.map((o) => html`<option value=${o}>${o}</option>`)}
           </select>`)}
-        <div class="toolbar-note muted">${shown.length} of ${rows.length}</div>
+        <div class="toolbar-note muted">${big ? `${shown.length} of ${big.total}` : `${shown.length} of ${rows.length}`}</div>
       </div>
 
       ${importError ? html`<div class="err" role="alert">${importError}</div>` : null}
@@ -796,8 +891,18 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
         </tbody>
       </table>`}
 
+      ${pageError ? html`<div class="err" role="alert">${pageError}</div>` : null}
+      ${big && shown.length < big.total
+        ? html`<div class="reg-more">
+            <button type="button" class="btn" disabled=${moreBusy || pageBusy} onClick=${() => void showMore()}>
+              ${moreBusy ? "Loading…" : `Show ${Math.min(PAGE, big.total - shown.length)} more`}
+            </button>
+            <span class="muted">${big.total - shown.length} not shown yet</span>
+          </div>`
+        : null}
+
       ${shown.length === 0
-        ? rows.length
+        ? allCount
           ? html`<div class="reg-empty">
               <b>Nothing matches ${filtered ? "those filters" : "yet"}</b>
               <p>Try fewer words, or show every ${midSentence(spec.singular)}.</p>
