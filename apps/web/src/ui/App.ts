@@ -847,7 +847,7 @@ export function App(): VNode {
                   : html`<${Register} csv=${Boolean(features["csv"])} key=${addedCount}
                            spec=${REGISTERS[route as keyof typeof REGISTERS]} canEdit=${canEdit} links=${linkOptions} />`}
               </>`
-            : html`<${Register} csv=${Boolean(features["csv"])} spec=${REGISTERS[route]} canEdit=${canEdit} links=${linkOptions} />`}
+            : html`<${Register} csv=${Boolean(features["csv"])} key=${route} spec=${REGISTERS[route]} canEdit=${canEdit} links=${linkOptions} />`}
         </main>
       </div>
     </div>`;
