@@ -65,6 +65,32 @@ maybe("searches are limited per person", () => {
     expect(Number(over.headers["retry-after"])).toBeGreaterThan(0);
   });
 
+  it("counts the Controls and audit-trail searches too, and says when to try again", async () => {
+    const admin = sessions[0]!;
+    const made = await app.inject({
+      method: "POST", url: "/api/v1/users", headers: admin,
+      payload: { username: "aud", name: "Ada Auditor", email: "aud@example.test", role: "auditor", password: PASSWORD },
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const auditor = await signIn("aud");
+    for (let i = 0; i < SEARCHES_PER_MINUTE; i++) {
+      const url = i % 2 ? `/api/v1/audit?q=x${i}` : `/api/v1/controls?q=x${i}`;
+      expect((await app.inject({ url, headers: auditor })).statusCode, url).toBe(200);
+    }
+    const over = await app.inject({ url: "/api/v1/audit?q=again", headers: auditor });
+    expect(over.statusCode).toBe(429);
+    const wait = Number(over.headers["retry-after"]);
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(60);
+  });
+
+  it("a search box holding only spaces is no search and is not counted", async () => {
+    for (let i = 0; i < SEARCHES_PER_MINUTE + 5; i++) {
+      expect((await app.inject({ url: "/api/v1/risks?limit=10&q=%20%20%20", headers: sessions[2]! })).statusCode).toBe(200);
+    }
+    expect((await app.inject({ url: "/api/v1/risks?limit=10&q=still-fine", headers: sessions[2]! })).statusCode).toBe(200);
+  });
+
   it("does not limit someone else, or a list read without a search", async () => {
     expect((await app.inject({ url: "/api/v1/risks?limit=10&q=fine", headers: sessions[2]! })).statusCode).toBe(200);
     expect((await app.inject({ url: "/api/v1/risks?limit=10", headers: sessions[0]! })).statusCode).toBe(200);

@@ -5,6 +5,7 @@ import { audit } from "../audit/audit.js";
 import { config } from "../config.js";
 import { query } from "../db/pool.js";
 import { HttpError } from "../lib/errors.js";
+import { limitSearch } from "../lib/search.js";
 import { todayIso } from "../lib/time.js";
 
 /**
@@ -208,8 +209,9 @@ function csvLine(row: AuditRow): string {
 }
 
 export async function auditRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/api/v1/audit", { preHandler: canReadAudit }, async (request) => {
+  app.get("/api/v1/audit", { preHandler: canReadAudit }, async (request, reply) => {
     const q = listQuery.parse(request.query);
+    if (q.q) limitSearch(request, reply);
     const { sql, params } = whereClause(q);
     const cursor = q.before ? `${sql ? `${sql} and` : "where"} id < $${params.length + 1}` : sql;
     const { rows } = await query<AuditRow>(
@@ -254,6 +256,7 @@ export async function auditRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/api/v1/audit/export", { preHandler: canReadAudit }, async (request, reply) => {
     const f = filters.parse(request.query);
+    if (f.q) limitSearch(request, reply);
     const { sql, params } = whereClause(f);
     const { rows } = await query<AuditRow>(
       `select id, ts, actor_name, ip, action, entity, entity_id, before, after

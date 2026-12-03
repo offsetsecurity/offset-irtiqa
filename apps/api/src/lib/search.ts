@@ -37,6 +37,8 @@ export function searchWhere(columns: readonly string[], text: string, params: un
  */
 export const SEARCHES_PER_MINUTE = 60;
 const WINDOW_MS = 60_000;
+/** A clock that only goes forward: a change of the server's time cannot reset or stretch the minute. */
+const now = (): number => performance.now();
 const recent = new Map<string, number[]>();
 
 /**
@@ -47,15 +49,15 @@ const recent = new Map<string, number[]>();
 export function limitSearch(request: FastifyRequest, reply: FastifyReply): void {
   const who = request.user?.id;
   if (!who) return; // the route's own guard has already refused anyone signed out
-  const now = Date.now();
-  const times = (recent.get(who) ?? []).filter((t) => now - t < WINDOW_MS);
+  const at = now();
+  const times = (recent.get(who) ?? []).filter((t) => at - t < WINDOW_MS);
   if (times.length >= SEARCHES_PER_MINUTE) {
     recent.set(who, times);
-    reply.header("retry-after", String(Math.max(1, Math.ceil((WINDOW_MS - (now - times[0]!)) / 1000))));
+    reply.header("retry-after", String(Math.max(1, Math.ceil((WINDOW_MS - (at - times[0]!)) / 1000))));
     throw new HttpError(429, "Too many searches in a minute. Wait a moment and try again.");
   }
-  times.push(now);
+  times.push(at);
   recent.set(who, times);
   // Forget people who have not searched for a minute, so the map stays small.
-  if (recent.size > 1000) for (const [k, v] of recent) if (!v.some((t) => now - t < WINDOW_MS)) recent.delete(k);
+  if (recent.size > 1000) for (const [k, v] of recent) if (!v.some((t) => at - t < WINDOW_MS)) recent.delete(k);
 }
