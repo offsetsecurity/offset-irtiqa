@@ -6,7 +6,7 @@ import {
 } from "../persistence/apiClient.js";
 
 /**
- * Settings → HTTPS certificate.
+ * Settings → HTTPS.
  *
  * The browser says "Not secure" until the server has a certificate the
  * browser trusts. Most companies already run their own certificate

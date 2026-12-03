@@ -1319,7 +1319,7 @@ export const auditTrail = {
   exportUrl: (f: AuditFilters) => `/api/v1/audit/export${auditQuery(f)}`,
 };
 
-/** Settings → HTTPS certificate. Administrators only. */
+/** Settings → HTTPS. Administrators only. */
 export interface CertificateInfo {
   subject: string;
   names: string[];

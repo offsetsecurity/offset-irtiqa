@@ -11,7 +11,7 @@ import {
 import { applyLive, servingHttps } from "../tls/server.js";
 
 /**
- * Settings → HTTPS certificate.
+ * Settings → HTTPS.
  *
  * Administrators only. Upload the certificate the company's IT team issued
  * and the browser stops saying "Not secure" - without anybody editing the
