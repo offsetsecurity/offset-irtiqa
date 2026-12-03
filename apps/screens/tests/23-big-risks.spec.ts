@@ -56,12 +56,21 @@ test("a risk register of more than 1,000 risks shows a page, and the server sear
 });
 
 test("a link to a risk that is not on the first page of a big register opens it", async ({ page }) => {
+  const errors = watchErrors(page);
   await signIn(page);
   // The register is in score order, highest first: the last page holds a low one.
   const head = (await (await page.request.get("/api/v1/risks?limit=1")).json()) as { all: number };
   const last = (await (await page.request.get(`/api/v1/risks?limit=1&offset=${head.all - 1}`)).json()) as { risks: { id: string; title: string }[] };
   const low = last.risks[0]!;
+  // The answer for that one risk comes slowly, as on a busy server: it must
+  // still open once the address has been cleared.
+  await page.route(`**/api/v1/risks/${low.id}`, async (route) => {
+    const res = await route.fetch();
+    await new Promise((r) => setTimeout(r, 500));
+    await route.fulfill({ response: res });
+  });
   await page.goto(`/#/risks/${low.id}?fix=owner`);
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog").locator("input").first()).toHaveValue(low.title);
+  expect(errors).toEqual([]);
 });

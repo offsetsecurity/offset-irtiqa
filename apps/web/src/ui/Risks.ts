@@ -202,7 +202,7 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
       open(found);
       if (target.fix) focusFix(target.fix);
     };
-    if (row) { show(row); return; }
+    if (row) { linkAsk.current++; show(row); return; }
     if (!big) { setError("That risk is no longer in the register."); return; }
     // A big register has only a page loaded: read the risk on its own. A
     // problem is said inside the screen, and an answer that comes after the
@@ -214,7 +214,7 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
     const ask = ++linkAsk.current;
     risks.get(target.id)
       .then((r) => { if (ask === linkAsk.current) show(r.risk); })
-      .catch((err: ApiError) => setPageError(err.status === 404 ? "That risk is no longer in the register." : err.message));
+      .catch((err: ApiError) => ask === linkAsk.current && setPageError(err.status === 404 ? "That risk is no longer in the register." : err.message));
   }, [target, rows]);
   const set = (patch: Partial<RiskInput>): void =>
     setDraft((d) => (d ? { ...d, ...patch } : d));
