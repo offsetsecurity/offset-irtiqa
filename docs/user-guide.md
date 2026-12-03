@@ -710,8 +710,9 @@ a retention period (`AUDIT_RETENTION_DAYS`).
 Administrators only.
 
 A backup is one file holding everything: the database and every evidence
-document. One is taken automatically every night. The newest three backups are
-kept, counting every kind together, and older ones are deleted.
+document. One is taken automatically every night. The newest three full backups
+are kept, and older ones are deleted. The database copy made before an update
+is kept apart: the newest one stays and does not count in the three.
 
 **Take a backup now** before a big change, such as importing a lot of data.
 

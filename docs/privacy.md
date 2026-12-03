@@ -79,7 +79,7 @@ Protect both accordingly.
 | Password reset requests | Kept, with the requesting IP address. Not removed automatically |
 | Audit trail | For ever, unless the customer sets a retention period in days |
 | Records and evidence | Until someone deletes them |
-| Backups | The newest three, of every kind together. The number is configurable |
+| Backups | The newest three full backups, and the newest database copy made before an update. The number is configurable |
 | Logs | Rotated at 10 MB, with 5 older files kept for each process |
 
 ## Requests from individuals

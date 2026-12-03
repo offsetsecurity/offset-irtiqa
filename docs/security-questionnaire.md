@@ -78,7 +78,7 @@ Applies to Offset Irtiqa.
 
 | Question | Answer |
 |---|---|
-| Are backups taken automatically? | Yes, every night. The newest three backups of every kind are kept; the number is configurable |
+| Are backups taken automatically? | Yes, every night. The newest three full backups are kept, and the newest database copy made before an update; the number is configurable |
 | What does a backup contain? | The database and every evidence document, in one file |
 | Can we restore without downtime? | Yes. A restore runs while the product stays up, takes a backup of the present first, and signs everyone out |
 | Are backups encrypted? | No. Store them somewhere protected, off the server |

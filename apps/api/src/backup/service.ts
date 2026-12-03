@@ -472,12 +472,14 @@ export async function deleteBackup(name: string): Promise<void> {
 // ── keeping only the newest ──────────────────────────────────────────────────
 
 /**
- * Deletes all but the newest BACKUP_KEEP backups, of every kind, and returns
- * the names it removed.
+ * Deletes all but the newest BACKUP_KEEP full backups, and all but the newest
+ * copy taken before an update, and returns the names it removed.
  *
- * Every kind counts, not only the nightly ones, so the folder never holds more
- * than the setting says: a backup taken by hand or before an update is a full
- * copy too, and would otherwise sit there until somebody remembered it.
+ * Every full kind counts, not only the nightly ones, so the folder never holds
+ * more than the setting says: a backup taken by hand is a full copy too, and
+ * would otherwise sit there until somebody remembered it. The copy taken before
+ * an update holds the database only, so it is kept apart: counted with the
+ * others it could push a full nightly backup out (0.3.0 go-live, Help check).
  *
  * Newest by when the file arrived in the folder, not by the date recorded
  * inside it, so a backup uploaded to be restored counts as new even when it
@@ -493,8 +495,11 @@ export async function pruneBackups(protect: readonly string[] = []): Promise<str
     if (info?.isFile()) dated.push({ name, at: info.mtimeMs });
   }
   dated.sort((a, b) => b.at - a.at || b.name.localeCompare(a.name));
-  const stale = dated
-    .slice(config.BACKUP_KEEP)
+  const isPreUpdate = (d: { name: string }) => d.name.startsWith(`${PREFIX["pre-update"]}-`);
+  const stale = [
+    ...dated.filter((d) => !isPreUpdate(d)).slice(config.BACKUP_KEEP),
+    ...dated.filter(isPreUpdate).slice(1),
+  ]
     .map((d) => d.name)
     .filter((name) => !protect.includes(name));
   for (const name of stale) {
