@@ -87,14 +87,31 @@ export async function evidenceRoutes(app: FastifyInstance): Promise<void> {
     if (q.limit !== undefined && q.freshness) throw badRequest("Page a list or filter it by freshness, not both.");
     const paged = q.limit !== undefined;
 
-    const { rows } = await query<EvidenceRow>(
-      `select e.*, ${FRESHNESS}, ${CONTROL_IDS}
-         from evidence e
-        ${q.owner ? "where e.owner = $1" : ""}
-        order by e.collected_date desc, e.name, e.id
-        ${paged ? (q.owner ? "limit $2 offset $3" : "limit $1 offset $2") : ""}`,
-      [...(q.owner ? [q.owner] : []), ...(paged ? [q.limit, q.offset ?? 0] : [])],
-    );
+    // A page is chosen first, by id, and only its rows get their freshness and
+    // links worked out: SQLite works out every column of every row before it
+    // sorts, so one page used to cost as much as the whole list (0.4 s at
+    // 2,000 items in the 0.3.0 go-live load run).
+    const ORDER = "order by e.collected_date desc, e.name, e.id";
+    const { rows } = paged
+      ? await query<EvidenceRow>(
+          `with page as (
+             select e.id, row_number() over (${ORDER}) as n
+               from evidence e
+              ${q.owner ? "where e.owner = $1" : ""}
+              ${ORDER}
+              ${q.owner ? "limit $2 offset $3" : "limit $1 offset $2"})
+           select e.*, ${FRESHNESS}, ${CONTROL_IDS}
+             from page join evidence e on e.id = page.id
+            order by page.n`,
+          [...(q.owner ? [q.owner] : []), q.limit, q.offset ?? 0],
+        )
+      : await query<EvidenceRow>(
+          `select e.*, ${FRESHNESS}, ${CONTROL_IDS}
+             from evidence e
+            ${q.owner ? "where e.owner = $1" : ""}
+            ${ORDER}`,
+          q.owner ? [q.owner] : [],
+        );
 
     const hydrated = rows.map(hydrate);
     if (paged) {
