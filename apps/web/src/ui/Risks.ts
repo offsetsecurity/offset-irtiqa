@@ -190,8 +190,10 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
     goBack(from);
   };
 
+  // Leaving the screen makes any linked answer still on its way a late one.
+  useEffect(() => () => { linkAsk.current++; }, []);
+
   useEffect(() => {
-    linkAsk.current++;
     if (!target || target.id === "thread" || !rows.length) return;
     const row = rows.find((r) => r.id === target.id || String(r.seq) === target.id);
     settle("risks");
