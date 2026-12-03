@@ -221,6 +221,19 @@ export function Evidence({ itemLabel, canEdit }: { itemLabel: string; canEdit: b
 
   const reload = async (): Promise<void> => (big ? serverPage(0) : firstLoad());
 
+  /**
+   * A file attached or taken off changes only that row: it is read again on
+   * its own and put back in place, so the rows loaded with Show more stay.
+   */
+  const refreshRow = async (id: string): Promise<void> => {
+    try {
+      const { evidence: one } = await evidence.get(id);
+      setRows((prev) => prev.map((row) => (row.id === id ? one : row)));
+    } catch (err) {
+      setPageError((err as Error).message);
+    }
+  };
+
   async function showMore(): Promise<void> {
     setMoreBusy(true);
     try { await serverPage(rows.length); } finally { setMoreBusy(false); }
@@ -393,7 +406,7 @@ export function Evidence({ itemLabel, canEdit }: { itemLabel: string; canEdit: b
                 </td>
                 <td class="muted">${e.control_ids.length || "—"}</td>
                 <td onClick=${(ev: Event) => ev.stopPropagation()}>
-                  <${FileCell} evidence=${e} canEdit=${canEdit} onChanged=${reload} />
+                  <${FileCell} evidence=${e} canEdit=${canEdit} onChanged=${() => refreshRow(e.id)} />
                 <//>
               </tr>`;
           })}

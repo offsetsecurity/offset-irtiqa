@@ -7,6 +7,8 @@ import { signIn, open, watchErrors } from "./support.js";
  * the whole list. A small list is loaded whole, as before.
  */
 const BULK = 1_050;
+/** Different each run, so a second run on the same database finds one item. */
+const NEEDLE = `Nia Needle ${Date.now()}`;
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
@@ -23,7 +25,7 @@ test.beforeAll(async ({ browser }) => {
   }
   const needle = await page.request.post("/api/v1/evidence", {
     headers: { "x-csrf-token": csrf },
-    data: { name: `Needle evidence ${Date.now()}`, owner: "Nia Needle", collectedDate: new Date().toISOString().slice(0, 10) },
+    data: { name: `Needle evidence ${Date.now()}`, owner: NEEDLE, collectedDate: new Date().toISOString().slice(0, 10) },
   });
   expect(needle.status()).toBe(201);
   await page.close();
@@ -45,7 +47,7 @@ test("an evidence list of more than 1,000 items shows a page, and the server sea
   await page.getByRole("button", { name: /^Show 100 more$/ }).click();
   await expect(rows).toHaveCount(200);
 
-  await page.getByRole("searchbox", { name: "Search evidence" }).fill("nia needle");
+  await page.getByRole("searchbox", { name: "Search evidence" }).fill(NEEDLE);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Needle evidence");
 
