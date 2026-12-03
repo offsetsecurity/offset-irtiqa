@@ -17,6 +17,48 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-03
+
+Fixes, and big lists that open quickly. Nothing you rely on is taken away,
+and your data moves across on its own when you update.
+
+### Changed
+- **Big lists open quickly.** Risks, Evidence and every register (Assets,
+  Policies, Tasks, Incidents, Findings and the others) with more than 1,000
+  entries show 100 at a time, with a **Show 100 more** button. The search box,
+  the filters and the counts are worked out by the server, so they still cover
+  every entry. Lists of 1,000 or fewer work exactly as before. On a register
+  that big the Overdue chip is not shown, and a square of the risk heat map
+  shows its band instead of opening one risk.
+- **The evidence list** works out each item's age only for the items on the
+  page: one page takes a few milliseconds instead of about half a second at
+  4,000 items.
+
+### Fixed
+- **Administrator screens opened by typing their address** (People, Backups,
+  Settings, Escalation, and the Audit trail for anyone other than
+  administrators and auditors) say "Only administrators can open this page"
+  instead of opening empty.
+- **Escalation settings** (who is told when work is overdue) can be read by
+  administrators only. Other roles could read those names and emails before.
+- **Backups:** the database copy taken before an update no longer counts among
+  the three full backups kept, so it cannot push a nightly backup out. The
+  newest copy taken before an update is kept on its own.
+- **The start-up message** for a server that is not on HTTPS names the real
+  place to turn it on: Settings → HTTPS.
+- **Docker Compose on Podman:** `compose.yaml` carries the application's health
+  check too, so `compose up` starts the worker and the updater on Podman as
+  well as on Docker.
+- **Windows installer:** an upgrade no longer asks about the port the copy
+  being upgraded already uses. An unattended upgrade used to stop there with
+  nothing installed.
+- **Colour contrast:** the amber and cyan text colours reach WCAG AA.
+
+### Security
+- The escalation settings change above.
+- `cross-spawn` 7.1.2 for the build and test tools (GHSA-ghv9-86vm-4v8m). It
+  is not part of the product image.
+
 ## [0.3.0] - 2026-12-01
 
 New features. Nothing you rely on is taken away, and your data moves across on
