@@ -40,6 +40,8 @@ export const assetRoutes = registerRoutes({
   table: "assets",
   label: "Asset",
   path: "assets",
+  search: ["name", "type", "owner", "location"],
+  filters: ["criticality", "classification"],
   orderBy: "t.criticality = 'High' desc, t.name",
   shape: {
     name: z.string().min(1).max(300),
@@ -67,6 +69,8 @@ export const policyRoutes = registerRoutes({
   table: "policies",
   label: "Policy",
   path: "policies",
+  search: ["name", "owner", "approver"],
+  filters: ["status"],
   orderBy: "t.name",
   shape: {
     name: z.string().min(1).max(300),
@@ -230,6 +234,8 @@ export const taskRoutes = registerRoutes({
   table: "tasks",
   label: "Task",
   path: "tasks",
+  search: ["title", "owner"],
+  filters: ["status", "priority", "kind"],
   // Anything still open comes first, oldest deadline at the top; undated last.
   orderBy: "t.status = 'Done', t.due_date is null, t.due_date, t.seq",
   shape: {
@@ -264,6 +270,8 @@ export const incidentRoutes = registerRoutes({
   table: "incidents",
   label: "Incident",
   path: "incidents",
+  search: ["title", "owner", "description"],
+  filters: ["severity", "status"],
   orderBy: "t.detected_date desc, t.seq desc",
   shape: {
     title: z.string().min(1).max(300),
@@ -292,6 +300,8 @@ export const findingRoutes = registerRoutes({
   table: "findings",
   label: "Finding",
   path: "findings",
+  search: ["title", "owner", "clause", "source"],
+  filters: ["status", "type"],
   orderBy: "t.status = 'Closed', t.due_date is null, t.due_date, t.seq",
   shape: {
     title: z.string().min(1).max(300),

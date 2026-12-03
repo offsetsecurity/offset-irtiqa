@@ -624,8 +624,21 @@ export interface RegisterRow {
   [key: string]: unknown;
 }
 
+/** One page of a register, searched and filtered by the server. */
+export interface RegisterPage<T> {
+  rows: T[];
+  /** Rows that match the search and filters. */
+  total: number;
+  /** Rows in the whole register. */
+  all: number;
+  /** For each filter column, how many rows hold each value, over the whole register. */
+  counts: Record<string, Record<string, number>>;
+}
+
 export interface RegisterApi<T extends RegisterRow = RegisterRow> {
   list: () => Promise<T[]>;
+  /** One page; `filters` are the register's own filter columns. */
+  page?: (p: { limit: number; offset?: number; q?: string; filters?: Record<string, string> }) => Promise<RegisterPage<T>>;
   create: (body: Record<string, unknown>) => Promise<T>;
   update: (id: string, body: Record<string, unknown>) => Promise<T>;
   remove: (id: string) => Promise<void>;
@@ -638,6 +651,19 @@ export function registerApi<T extends RegisterRow = RegisterRow>(
   const base = `/api/v1/${path}`;
   return {
     list: () => api.get<Record<string, T[]>>(base).then((r) => r[path] ?? []),
+    page: ({ limit, offset = 0, q = "", filters = {} }) => {
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (q.trim()) params.set("q", q.trim());
+      for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
+      return api
+        .get<Record<string, unknown>>(`${base}?${params.toString()}`)
+        .then((r) => ({
+          rows: (r[path] as T[] | undefined) ?? [],
+          total: Number(r["total"] ?? 0),
+          all: Number(r["all"] ?? 0),
+          counts: (r["counts"] as Record<string, Record<string, number>> | undefined) ?? {},
+        }));
+    },
     create: (body) => api.post<Record<string, T>>(base, body).then((r) => r[singular]!),
     update: (id, body) =>
       api.patch<Record<string, T>>(`${base}/${id}`, body).then((r) => r[singular]!),

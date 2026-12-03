@@ -35,6 +35,8 @@ export const vendorRoutes = registerRoutes({
   table: "vendors",
   label: "Vendor",
   path: "vendors",
+  search: ["name", "service", "owner", "assurance"],
+  filters: ["criticality", "status"],
   // The ones that matter most, then whatever is due for review soonest.
   orderBy: "t.criticality = 'High' desc, t.review_date is null, t.review_date, t.name",
   shape: {
@@ -69,6 +71,8 @@ export const trainingRoutes = registerRoutes({
   label: "Training record",
   key: "training",
   path: "training",
+  search: ["person", "course", "audience"],
+  filters: ["result"],
   orderBy: "t.next_due is null, t.next_due, t.person",
   shape: {
     person: z.string().min(1).max(200),
@@ -93,6 +97,8 @@ export const objectiveRoutes = registerRoutes({
   table: "objectives",
   label: "Objective",
   path: "objectives",
+  search: ["title", "measure", "owner"],
+  filters: ["status"],
   orderBy: "t.status in ('Met','Missed'), t.due_date is null, t.due_date, t.seq",
   shape: {
     title: z.string().min(1).max(300),
@@ -122,6 +128,8 @@ export const partyRoutes = registerRoutes({
   label: "Interested party",
   key: "party",
   path: "parties",
+  search: ["name", "kind", "needs", "addressed"],
+  filters: ["kind"],
   orderBy: "t.seq",
   shape: {
     name: z.string().min(1).max(300),
@@ -147,6 +155,8 @@ export const reviewRoutes = registerRoutes({
   label: "Audit or review",
   key: "review",
   path: "reviews",
+  search: ["title", "kind", "led_by", "scope", "outcome"],
+  filters: ["kind", "status"],
   // Planned ones first, soonest at the top; held ones below, newest first.
   orderBy: "t.status in ('Completed','Cancelled'), t.planned_date is null, t.planned_date, t.held_date desc",
   shape: {
@@ -182,6 +192,7 @@ export const communicationRoutes = registerRoutes({
   label: "Communication",
   key: "communication",
   path: "communications",
+  search: ["topic", "audience", "owner", "channel"],
   // Due soonest first; undated arrangements after them.
   orderBy: "t.next_due is null, t.next_due, t.seq",
   shape: {
