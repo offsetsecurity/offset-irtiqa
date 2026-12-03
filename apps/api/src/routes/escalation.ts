@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { personName } from "../lib/schema.js";
-import { canRead, isAdmin, requireAuth } from "../auth/rbac.js";
+import { isAdmin, requireAuth } from "../auth/rbac.js";
 import { audit } from "../audit/audit.js";
 import { todayIso } from "../lib/time.js";
 import { loadSmtp, whyNotSendable } from "../mail/mailer.js";
@@ -32,7 +32,7 @@ const body = z
   .strict();
 
 export async function escalationRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/api/v1/escalation", { preHandler: canRead }, async () => {
+  app.get("/api/v1/escalation", { preHandler: isAdmin }, async () => {
     const settings = await loadEscalation();
     const blocked = whyNotSendable(await loadSmtp());
     return {
@@ -62,7 +62,7 @@ export async function escalationRoutes(app: FastifyInstance): Promise<void> {
     return { escalation: after };
   });
 
-  app.get("/api/v1/escalation/log", { preHandler: canRead }, async (request) => {
+  app.get("/api/v1/escalation/log", { preHandler: isAdmin }, async (request) => {
     const q = z.object({ limit: z.coerce.number().int().min(1).max(1000).default(100) }).parse(request.query);
     return { log: await recentLog(q.limit) };
   });
