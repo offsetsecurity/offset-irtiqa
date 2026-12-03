@@ -5,7 +5,7 @@ import { heatmap } from "./charts.js";
 import { Modal, Field } from "./Modal.js";
 import {
   risks, riskToInput, RISK_STATUSES, RISK_TREATMENTS, pack,
-  type Risk, type RiskInput, type RiskBand, type RiskSummary,
+  type Risk, type RiskInput, type RiskBand, type RiskSummary, type ApiError,
 } from "../persistence/apiClient.js";
 import { RISK_BAND_COLOR, since, plural } from "./format.js";
 import { LinkPicker } from "./LinkPicker.js";
@@ -77,6 +77,8 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
   const [pageError, setPageError] = useState("");
   /** Each load takes a number; a late answer to an older load is dropped. */
   const current = useRef(0);
+  /** The latest linked risk asked for; an older answer is dropped. */
+  const linkAsk = useRef(0);
 
   async function firstLoad(): Promise<void> {
     const ticket = ++current.current;
@@ -188,6 +190,9 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
     goBack(from);
   };
 
+  // Leaving the screen makes any linked answer still on its way a late one.
+  useEffect(() => () => { linkAsk.current++; }, []);
+
   useEffect(() => {
     if (!target || target.id === "thread" || !rows.length) return;
     const row = rows.find((r) => r.id === target.id || String(r.seq) === target.id);
@@ -197,13 +202,19 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
       open(found);
       if (target.fix) focusFix(target.fix);
     };
-    if (row) { show(row); return; }
-    // A big register has only a page loaded: read the risk on its own.
-    if (big && UUID.test(target.id)) {
-      risks.get(target.id).then((r) => show(r.risk)).catch(() => setError("That risk is no longer in the register."));
+    if (row) { linkAsk.current++; show(row); return; }
+    if (!big) { setError("That risk is no longer in the register."); return; }
+    // A big register has only a page loaded: read the risk on its own. A
+    // problem is said inside the screen, and an answer that comes after the
+    // person has moved on is dropped.
+    if (!UUID.test(target.id)) {
+      setPageError(`Risk #${target.id} is not on this page. Search for it by its title.`);
       return;
     }
-    setError("That risk is no longer in the register.");
+    const ask = ++linkAsk.current;
+    risks.get(target.id)
+      .then((r) => { if (ask === linkAsk.current) show(r.risk); })
+      .catch((err: ApiError) => ask === linkAsk.current && setPageError(err.status === 404 ? "That risk is no longer in the register." : err.message));
   }, [target, rows]);
   const set = (patch: Partial<RiskInput>): void =>
     setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -283,8 +294,11 @@ export function Risks({ canEdit, controls = [], itemLabel = "control" }: {
         </div>
         ${heatmap(cells, (impact, likelihood) => {
           setQ("");
-          setBand("");
           setStatus("");
+          // A big register has a page loaded and the map counts all of it:
+          // show the cell's band, worked out by the server, instead.
+          if (big) { setBand(bandOf(impact * likelihood)); return; }
+          setBand("");
           // Nudge the table towards the cell the user clicked.
           const match = rows.find((r) => r.impact === impact && r.likelihood === likelihood);
           if (match) open(match);
