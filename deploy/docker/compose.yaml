@@ -30,6 +30,15 @@ services:
     image: ${OFFSET_IMAGE:-offset-${PRODUCT:-ascend}:${APP_VERSION:-0.1.0}}
     restart: unless-stopped
     env_file: [.env]
+    # The same check the image carries. Docker reads the image's; Podman
+    # ignores a HEALTHCHECK kept in an OCI image, and the worker and updater
+    # wait for a healthy application, so it is written here too.
+    healthcheck:
+      test: ["CMD", "node", "-e", "const g=(m,f)=>require(m).get({host:'localhost',port:8080,path:'/api/v1/health',rejectUnauthorized:false},r=>r.statusCode===200?process.exit(0):f()).on('error',f);g('https',()=>g('http',()=>process.exit(1)))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     environment:
       INSTALL_KIND: docker
       UPDATE_REQUEST_DIR: /app/updates/request
