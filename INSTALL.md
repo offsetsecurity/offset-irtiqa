@@ -438,7 +438,7 @@ certificate is only valid for the names listed there.
 
 ### Step 2 — upload it on the Settings screen
 
-1. Sign in as an administrator and open **Settings → HTTPS certificate**.
+1. Sign in as an administrator and open **Settings → HTTPS**.
 2. Click **Choose files**. Pick the `.pfx` file, or pick the certificate and
    its key together. A `fullchain.pem` and `privkey.pem` from Let's Encrypt
    also work.
