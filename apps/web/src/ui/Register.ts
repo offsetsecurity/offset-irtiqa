@@ -389,24 +389,63 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
    */
   const [big, setBig] = useState<{ total: number; all: number; counts: Record<string, Record<string, number>> } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
+  /** A new search or filter's first page is on its way: Show more waits for it. */
+  const [pageBusy, setPageBusy] = useState(false);
+  /** A page that could not be read; the rows already shown stay. */
+  const [pageError, setPageError] = useState("");
   /** The search as the server last saw it: typed text waits 300 ms. */
   const [sentQ, setSentQ] = useState("");
 
+  /**
+   * Every load takes a number; an answer that comes back after a newer load
+   * started (or after the screen moved to another register) is dropped, so a
+   * slow answer for an old search never replaces the rows of a new one.
+   */
+  const current = useRef(0);
+
   async function firstLoad(): Promise<void> {
+    const ticket = ++current.current;
+    const fresh = (): boolean => ticket === current.current;
     const pager = spec.api.page;
-    if (!pager) { setRows(await spec.api.list()); return; }
-    const first = await pager({ limit: PAGE });
-    if (first.all <= PAGE) { setBig(null); setRows(first.rows); return; }
-    if (first.all <= BIG) { setBig(null); setRows(await spec.api.list()); return; }
+    if (!pager) { const all = await spec.api.list(); if (fresh()) setRows(all); return; }
+    // The search and filters on screen go with the first request, so a list
+    // that has just grown past BIG keeps what the person had chosen.
+    const narrowed = Boolean(q.trim() || Object.values(picked).some(Boolean));
+    const first = await pager({ limit: PAGE, q, filters: picked });
+    if (!fresh()) return;
+    if (first.all <= BIG) {
+      const all = first.all <= PAGE && !narrowed ? first.rows : await spec.api.list();
+      if (!fresh()) return;
+      setBig(null);
+      setRows(all);
+      return;
+    }
+    setLateOnly(false);
+    setSentQ(q);
     setBig({ total: first.total, all: first.all, counts: first.counts });
     setRows(first.rows);
   }
 
-  /** Big-list mode: the first page for the current search and filters. */
+  /** Big-list mode: a page for the current search and filters. */
   async function serverPage(offset: number): Promise<void> {
-    const r = await spec.api.page!({ limit: PAGE, offset, q: sentQ, filters: picked });
+    const ticket = ++current.current;
+    if (!offset) setPageBusy(true);
+    setPageError("");
+    let r: Awaited<ReturnType<NonNullable<typeof spec.api.page>>>;
+    try {
+      r = await spec.api.page!({ limit: PAGE, offset, q: sentQ, filters: picked });
+    } catch (err) {
+      if (ticket === current.current) { setPageError((err as Error).message); setPageBusy(false); }
+      return;
+    }
+    if (ticket !== current.current) return;
+    setPageBusy(false);
     setBig({ total: r.total, all: r.all, counts: r.counts });
-    setRows((prev) => (offset ? [...prev, ...r.rows] : r.rows));
+    setRows((prev) => {
+      if (!offset) return r.rows;
+      const have = new Set(prev.map((row) => row.id));
+      return [...prev, ...r.rows.filter((row) => !have.has(row.id))];
+    });
   }
 
   useEffect(() => {
@@ -414,7 +453,7 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
     firstLoad()
       .catch((err: Error) => live && setError(err.message))
       .finally(() => live && setLoading(false));
-    return () => { live = false; };
+    return () => { live = false; current.current++; };
   }, [spec.api]);
 
   useEffect(() => {
@@ -424,14 +463,14 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
 
   useEffect(() => {
     if (!big) return;
-    serverPage(0).catch((err: Error) => setError(err.message));
+    void serverPage(0);
   }, [sentQ, picked]);
 
   const reload = async (): Promise<void> => (big ? serverPage(0) : firstLoad());
 
   async function showMore(): Promise<void> {
     setMoreBusy(true);
-    try { await serverPage(rows.length); } catch (err) { setError((err as Error).message); } finally { setMoreBusy(false); }
+    try { await serverPage(rows.length); } finally { setMoreBusy(false); }
   }
 
   /** The browser's own filter, used on a small list and on a big list's export. */
@@ -787,7 +826,7 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
         </div>
       </div>
       <div class="toolbar reg-filters">
-        <input type="search" aria-label=${`Search ${midSentence(spec.plural)}`} placeholder=${`Search ${midSentence(spec.plural)}…`} value=${q}
+        <input type="search" maxLength=${200} aria-label=${`Search ${midSentence(spec.plural)}`} placeholder=${`Search ${midSentence(spec.plural)}…`} value=${q}
                onInput=${(e: Event) => setQ((e.target as HTMLInputElement).value)} />
         ${otherFilters.map((f) => html`
           <select aria-label=${f.label} value=${picked[f.key] ?? ""}
@@ -852,9 +891,10 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
         </tbody>
       </table>`}
 
+      ${pageError ? html`<div class="err" role="alert">${pageError}</div>` : null}
       ${big && shown.length < big.total
         ? html`<div class="reg-more">
-            <button type="button" class="btn" disabled=${moreBusy} onClick=${() => void showMore()}>
+            <button type="button" class="btn" disabled=${moreBusy || pageBusy} onClick=${() => void showMore()}>
               ${moreBusy ? "Loading…" : `Show ${Math.min(PAGE, big.total - shown.length)} more`}
             </button>
             <span class="muted">${big.total - shown.length} not shown yet</span>
