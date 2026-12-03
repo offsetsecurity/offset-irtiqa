@@ -7,6 +7,7 @@ import { audit } from "../audit/audit.js";
 import { notFound } from "../lib/errors.js";
 import { assertUnchanged, changedMeanwhile, versioned } from "../lib/record-version.js";
 import { MATURITY_DEFAULT_TARGET, MATURITY_MAX, MATURITY_MIN } from "../config.js";
+import { limitSearch, searchText } from "../lib/search.js";
 import { compareRefs } from "../lib/refs.js";
 
 const STATUSES = ["not_started", "in_progress", "implemented", "not_applicable"] as const;
@@ -83,7 +84,7 @@ const listQuery = z.object({
   theme: z.string().optional(),
   status: z.enum(STATUSES).optional(),
   owner: z.string().optional(),
-  q: z.string().optional(),
+  q: searchText,
 });
 
 interface ControlRow {
@@ -114,8 +115,9 @@ const hydrate = <T extends { attrs?: string }>(row: T): Omit<T, "attrs"> & { att
 });
 
 export async function controlRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/api/v1/controls", { preHandler: canRead }, async (request) => {
+  app.get("/api/v1/controls", { preHandler: canRead }, async (request, reply) => {
     const q = listQuery.parse(request.query);
+    if (q.q) limitSearch(request, reply);
 
     const where: string[] = [];
     const params: unknown[] = [];

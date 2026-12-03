@@ -13,7 +13,7 @@ import { badRequest, notFound } from "../lib/errors.js";
 import { assertUnchanged, changedMeanwhile, tellNewVersion, versioned } from "../lib/record-version.js";
 import { config } from "../config.js";
 import { ageDaysSql, freshnessSql } from "../lib/time.js";
-import { searchText, searchWhere } from "../lib/search.js";
+import { limitSearch, searchText, searchWhere } from "../lib/search.js";
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -71,7 +71,7 @@ async function replaceLinks(
 }
 
 export async function evidenceRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/api/v1/evidence", { preHandler: canRead }, async (request) => {
+  app.get("/api/v1/evidence", { preHandler: canRead }, async (request, reply) => {
     const q = z
       .object({
         freshness: z.enum(["fresh", "ageing", "due", "stale", "unknown"]).optional(),
@@ -97,7 +97,10 @@ export async function evidenceRoutes(app: FastifyInstance): Promise<void> {
       params.push(q.freshness);
       where.push(`${freshnessSql("e.collected_date")} = $${params.length}`);
     }
-    if (q.q) where.push(searchWhere(["e.name", "e.type", "e.owner"], q.q, params));
+    if (q.q) {
+      limitSearch(request, reply);
+      where.push(searchWhere(["e.name", "e.type", "e.owner"], q.q, params));
+    }
     const whereSql = where.length ? `where ${where.join(" and ")}` : "";
 
     // A page is chosen first, by id, and only its rows get their freshness and
