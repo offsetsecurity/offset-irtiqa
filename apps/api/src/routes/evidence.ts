@@ -13,6 +13,7 @@ import { badRequest, notFound } from "../lib/errors.js";
 import { assertUnchanged, changedMeanwhile, tellNewVersion, versioned } from "../lib/record-version.js";
 import { config } from "../config.js";
 import { ageDaysSql, freshnessSql } from "../lib/time.js";
+import { searchText, searchWhere } from "../lib/search.js";
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -75,17 +76,29 @@ export async function evidenceRoutes(app: FastifyInstance): Promise<void> {
       .object({
         freshness: z.enum(["fresh", "ageing", "due", "stale", "unknown"]).optional(),
         owner: z.string().optional(),
+        q: searchText,
         limit: z.coerce.number().int().min(1).max(500).optional(),
         offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
       })
       .parse(request.query);
-    // `limit` and `offset` are optional. The screens never send them and get
-    // the whole list as before; a client may ask for one page, so the database
-    // reads one page and not every row (a list of 5,000 was 2 to 3 MB; go-live
-    // gate for 0.3.0, G13; the same as Offset Assure).
-    // Freshness is worked out after the read, so it cannot be paged in the database.
-    if (q.limit !== undefined && q.freshness) throw badRequest("Page a list or filter it by freshness, not both.");
+    // `limit` and `offset` are optional. Without them the list is whole, as
+    // before; with them the database reads one page (go-live gate for 0.3.0,
+    // G13). An evidence list of more than 1,000 is searched and filtered here,
+    // a page at a time, rather than in the browser (0.3.1 item 7). Freshness
+    // is worked out in SQL, so it can be filtered with a page.
     const paged = q.limit !== undefined;
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (q.owner) {
+      params.push(q.owner);
+      where.push(`e.owner = $${params.length}`);
+    }
+    if (q.freshness) {
+      params.push(q.freshness);
+      where.push(`${freshnessSql("e.collected_date")} = $${params.length}`);
+    }
+    if (q.q) where.push(searchWhere(["e.name", "e.type", "e.owner"], q.q, params));
+    const whereSql = where.length ? `where ${where.join(" and ")}` : "";
 
     // A page is chosen first, by id, and only its rows get their freshness and
     // links worked out: SQLite works out every column of every row before it
@@ -96,31 +109,25 @@ export async function evidenceRoutes(app: FastifyInstance): Promise<void> {
       ? await query<EvidenceRow>(
           `with page as (
              select e.id, row_number() over (${ORDER}) as n
-               from evidence e
-              ${q.owner ? "where e.owner = $1" : ""}
-              ${ORDER}
-              ${q.owner ? "limit $2 offset $3" : "limit $1 offset $2"})
+               from evidence e ${whereSql} ${ORDER}
+              limit $${params.length + 1} offset $${params.length + 2})
            select e.*, ${FRESHNESS}, ${CONTROL_IDS}
              from page join evidence e on e.id = page.id
             order by page.n`,
-          [...(q.owner ? [q.owner] : []), q.limit, q.offset ?? 0],
+          [...params, q.limit, q.offset ?? 0],
         )
       : await query<EvidenceRow>(
-          `select e.*, ${FRESHNESS}, ${CONTROL_IDS}
-             from evidence e
-            ${q.owner ? "where e.owner = $1" : ""}
-            ${ORDER}`,
-          q.owner ? [q.owner] : [],
+          `select e.*, ${FRESHNESS}, ${CONTROL_IDS} from evidence e ${whereSql} ${ORDER}`,
+          params,
         );
 
     const hydrated = rows.map(hydrate);
     if (paged) {
-      const total = (await query<{ n: number }>(`select count(*) as n from evidence e ${q.owner ? "where e.owner = $1" : ""}`, q.owner ? [q.owner] : [])).rows[0]?.n ?? 0;
-      return { evidence: hydrated, total: Number(total) };
+      const total = (await query<{ n: number }>(`select count(*) as n from evidence e ${whereSql}`, params)).rows[0]?.n ?? 0;
+      const all = (await query<{ n: number }>("select count(*) as n from evidence")).rows[0]?.n ?? 0;
+      return { evidence: hydrated, total: Number(total), all: Number(all) };
     }
-    return {
-      evidence: q.freshness ? hydrated.filter((r) => r["freshness"] === q.freshness) : hydrated,
-    };
+    return { evidence: hydrated };
   });
 
   /** Registered before /:id so the literal path wins. */

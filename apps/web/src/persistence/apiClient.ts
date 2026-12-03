@@ -535,6 +535,14 @@ export const evidenceToInput = (e: Evidence): EvidenceInput => ({
 
 export const evidence = {
   list: () => api.get<{ evidence: Evidence[] }>("/api/v1/evidence"),
+  /** One page, searched and filtered by the server. */
+  page: (p: { limit: number; offset?: number; q?: string; freshness?: string }) => {
+    const params = new URLSearchParams({ limit: String(p.limit), offset: String(p.offset ?? 0) });
+    if (p.q?.trim()) params.set("q", p.q.trim());
+    if (p.freshness) params.set("freshness", p.freshness);
+    return api.get<{ evidence: Evidence[]; total: number; all: number }>(`/api/v1/evidence?${params.toString()}`);
+  },
+  get: (id: string) => api.get<{ evidence: Evidence }>(`/api/v1/evidence/${id}`),
   create: (body: EvidenceInput) => api.post<{ evidence: Evidence }>("/api/v1/evidence", body),
   update: (id: string, body: Partial<EvidenceInput>) =>
     api.patch<{ evidence: Evidence }>(`/api/v1/evidence/${id}`, body),

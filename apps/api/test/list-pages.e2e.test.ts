@@ -76,6 +76,6 @@ maybe("big lists come in pages when asked", () => {
     expect((await get("/api/v1/risks?limit=501")).statusCode).toBe(400);
     expect((await get("/api/v1/assets?limit=0")).statusCode).toBe(400);
     expect((await get("/api/v1/risks?limit=5&band=critical")).statusCode, "a band now pages in the database").toBe(200);
-    expect((await get("/api/v1/evidence?limit=5&freshness=fresh")).statusCode).toBe(400);
+    expect((await get("/api/v1/evidence?limit=5&freshness=fresh")).statusCode, "an age now pages in the database").toBe(200);
   });
 });
