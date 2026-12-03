@@ -457,12 +457,24 @@ export function App(): VNode {
     help: "help",
     guides: "help",
   };
-  const visible = ROUTES.filter((r) => {
+  /**
+   * Who may open a screen kept for some roles, in the words a person is shown
+   * when they type its address without being one of them; null when anyone may.
+   */
+  const keptFor = (r: Route): string | null => {
     // User administration is for administrators only, so it is not even listed
     // for anyone else. The server refuses it regardless.
-    if (r === "people" || r === "backups" || r === "settings" || r === "escalation") return user.role === "admin";
+    if (r === "people" || r === "backups" || r === "settings" || r === "escalation") {
+      return user.role === "admin" ? null : "Only administrators can open this page.";
+    }
     // The trail is for the people who review it: administrators and auditors.
-    if (r === "audit") return user.role === "admin" || user.role === "auditor";
+    if (r === "audit") {
+      return user.role === "admin" || user.role === "auditor" ? null : "Only administrators and auditors can open this page.";
+    }
+    return null;
+  };
+  const visible = ROUTES.filter((r) => {
+    if (keptFor(r)) return false;
     const flag = GATED[r];
     return flag ? Boolean(features[flag]) : true;
   });
@@ -697,7 +709,11 @@ export function App(): VNode {
 
         <main class="content" key=${route}>
           ${route !== "auditor" ? html`<${WalkBar} onEnd=${() => setWalkEnded((n) => n + 1)} />` : null}
-          ${!visible.includes(route)
+          ${keptFor(route)
+            ? html`<div class="card pad muted" role="status">
+                ${keptFor(route)} <a href="#/dashboard">Go to the Dashboard</a>
+              </div>`
+            : !visible.includes(route)
             ? html`<div class="card pad muted">
                 This screen is not part of ${meta.pack.product}.
               </div>`
