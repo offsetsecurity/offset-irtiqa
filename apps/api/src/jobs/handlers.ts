@@ -148,7 +148,7 @@ export const backup: Handler = async () => {
   const taken = await createBackup("nightly");
   const file = join(dir, taken.name);
 
-  // Keep the newest BACKUP_KEEP backups of every kind; delete the rest.
+  // Keep the newest BACKUP_KEEP full backups and the newest pre-update copy; delete the rest.
   const stale = await pruneBackups([taken.name]);
 
   return {

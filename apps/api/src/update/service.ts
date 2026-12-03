@@ -175,7 +175,8 @@ export async function requestUpdate(version: string, requestedBy: string): Promi
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const backup = `pre-update-${version}-${stamp}.db`;
   await backupTo(join(resolve(config.BACKUP_DIR), backup));
-  // The folder keeps BACKUP_KEEP backups in all; this one is never the one to go.
+  // The newest pre-update copy is kept apart from the BACKUP_KEEP full backups;
+  // this one is never the one to go.
   await pruneBackups([backup]);
 
   const request: UpdateRequest = {

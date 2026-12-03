@@ -643,8 +643,9 @@ server rejected your password or the recipient, which are different problems.
 ## Backups
 
 A backup is taken every night automatically. The folder keeps the newest
-three backups in all, of every kind: nightly, taken by hand, and made before an
-update or a restore. Change the number with `BACKUP_KEEP` in the settings file. **Each backup is one file holding the database and every evidence
+three full backups: nightly, taken by hand, and made before a restore. The
+database copy made before an update is kept apart: the newest one stays and does
+not count in the three. Change the number with `BACKUP_KEEP` in the settings file. **Each backup is one file holding the database and every evidence
 document.**
 
 An administrator manages them under **Backups** in the menu:

@@ -21,7 +21,7 @@ updates**, to GitHub to fetch a signed release.
 |---|---|
 | All records | One SQLite database file on your server |
 | Uploaded evidence | A folder on your server |
-| Backups | A folder on your server: the newest three, of every kind together |
+| Backups | A folder on your server: the newest three full backups, and the newest copy made before an update |
 | Logs | A folder on your server, rotated at 10 MB, 5 old files kept |
 
 Nothing is stored anywhere else. Moving the product means copying those
