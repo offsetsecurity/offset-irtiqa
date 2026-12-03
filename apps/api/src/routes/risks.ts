@@ -7,7 +7,7 @@ import { canRead, canWrite, requireAuth, assertCanWrite } from "../auth/rbac.js"
 import { audit } from "../audit/audit.js";
 import { badRequest, notFound, HttpError } from "../lib/errors.js";
 import { assertUnchanged, changedMeanwhile, versioned } from "../lib/record-version.js";
-import { searchText, searchWhere } from "../lib/search.js";
+import { limitSearch, searchText, searchWhere } from "../lib/search.js";
 
 const idParam = z.object({ id: z.string().uuid() });
 const score = z.number().int().min(1).max(5);
@@ -94,7 +94,7 @@ async function refuseDuplicate(title: string, exceptId?: string): Promise<void> 
 }
 
 export async function riskRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/api/v1/risks", { preHandler: canRead }, async (request) => {
+  app.get("/api/v1/risks", { preHandler: canRead }, async (request, reply) => {
     const q = z
       .object({
         status: z.enum(STATUSES).optional(),
@@ -128,7 +128,10 @@ export async function riskRoutes(app: FastifyInstance): Promise<void> {
       params.push(q.band);
       where.push(`${BAND_SQL} = $${params.length}`);
     }
-    if (q.q) where.push(searchWhere(["r.title", "r.category", "r.owner"], q.q, params));
+    if (q.q) {
+      limitSearch(request, reply);
+      where.push(searchWhere(["r.title", "r.category", "r.owner"], q.q, params));
+    }
 
     const whereSql = where.length ? `where ${where.join(" and ")}` : "";
     const ORDER = "order by (r.likelihood * r.impact) desc, r.seq, r.id";
