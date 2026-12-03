@@ -132,7 +132,7 @@ const schema = z.object({
   WEB_DIR: z.string().optional(),
   /** Largest single upload. Enforced as the bytes arrive, not from a header. */
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(500).default(25),
-  /** How many backups the folder keeps, of every kind together. Older ones are deleted. */
+  /** How many full backups the folder keeps; the newest pre-update copy is kept apart. Older ones are deleted. */
   BACKUP_KEEP: z.coerce.number().int().min(1).max(365).default(3),
 
   /**
