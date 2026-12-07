@@ -192,6 +192,10 @@ const REGISTERS = {
   communications: communicationRegister,
 } as const;
 
+/** Whether this screen's form has a pick-list of risks. */
+const linksToRisks = (route: string): boolean =>
+  route in REGISTERS && REGISTERS[route as keyof typeof REGISTERS].fields.some((f) => f.source === "risks");
+
 export function App(): VNode {
   const [user, setUser] = useState<SessionUser | null>(null);
   /**
@@ -359,7 +363,7 @@ export function App(): VNode {
    * The pick-lists every register links against.
    *
    * Controls are fetched once: they do not change while somebody works. Risks
-   * are fetched again every time a screen opens, and after anything is added
+   * are fetched again on each visit to a register that links to them, and after anything is added
    * from a sample library. Fetched only at sign-in, a risk added since then
    * never reached the "Add a link" lists, and a register that was empty at
    * sign-in left them empty for the whole session.
@@ -381,10 +385,12 @@ export function App(): VNode {
     return () => { live = false; };
   }, [user]);
 
+  // Read again on each visit, so a risk just added can be linked, but only on
+  // a register whose form links to risks.
   useEffect(() => {
-    if (!user || user.mustChangePassword) return;
+    if (!user || user.mustChangePassword || !linksToRisks(route)) return;
     let live = true;
-    risksApi.list()
+    risksApi.options()
       .then((r) => {
         if (!live) return;
         setLinkOptions((cur) => ({

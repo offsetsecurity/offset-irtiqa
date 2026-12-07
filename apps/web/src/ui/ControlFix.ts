@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { html } from "./html.js";
-import { thread, controls, risks as risksApi, type ControlThread, type ControlStatus, type Risk } from "../persistence/apiClient.js";
+import { thread, controls, risks as risksApi, type ControlThread, type ControlStatus, type RiskOption } from "../persistence/apiClient.js";
 import { LinkPicker } from "./LinkPicker.js";
 
 /**
@@ -56,7 +56,7 @@ export function ControlFix({ controlId, controlRef, refresh = 0, canEdit = true,
   const [checked, setChecked] = useState<"" | "checking" | "done">("");
   // Linking risks to this control, right here rather than from the risk register.
   const [linking, setLinking] = useState(false);
-  const [allRisks, setAllRisks] = useState<Risk[] | null>(null);
+  const [allRisks, setAllRisks] = useState<RiskOption[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [linkError, setLinkError] = useState("");
@@ -66,7 +66,7 @@ export function ControlFix({ controlId, controlRef, refresh = 0, canEdit = true,
     setPicked(facts.risks.map((r) => r.id));
     setLinkError("");
     setLinking(true);
-    if (!allRisks) risksApi.list().then(({ risks }) => setAllRisks(risks)).catch((e: Error) => setLinkError(e.message));
+    if (!allRisks) risksApi.options().then(({ risks }) => setAllRisks(risks)).catch((e: Error) => setLinkError(e.message));
   };
   const saveLinks = async (): Promise<void> => {
     setSaving(true);

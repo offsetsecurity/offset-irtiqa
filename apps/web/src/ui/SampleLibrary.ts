@@ -88,7 +88,7 @@ export function SampleLibrary({
       const rows = await assets.list();
       setTaken(new Set(rows.map((r) => String(r["name"] ?? "").trim().toLowerCase())));
     } else {
-      const { risks: rows } = await risks.list();
+      const { risks: rows } = await risks.options();
       setTaken(new Set(rows.map((r) => r.title.trim().toLowerCase())));
     }
   }
