@@ -71,24 +71,28 @@ export function stampLocal(when: Date = new Date()): string {
 }
 
 // ── evidence age, the same rule everywhere ───────────────────────────────────
+//
+// `(select today())` and not `today()`: SQLite works a sub-query out once for
+// the whole query. today() itself is called again for every row, which made the
+// evidence summary take 1.6 s at 5,000 items.
 
 /** Evidence older than this many days is stale. "Older than 90 days" means 91 or more. */
 export const STALE_DAYS = 90;
 
 /** Whole days since a collected date, never below nought: a date in the future is today. */
 export const ageDaysSql = (column: string): string =>
-  `max(0, cast(julianday(today()) - julianday(${column}) as integer))`;
+  `max(0, cast(julianday((select today())) - julianday(${column}) as integer))`;
 
 /** Fresh up to 30 days, ageing to 60, due to 90, stale after that. */
 export const freshnessSql = (column: string, labels = ["fresh", "ageing", "due", "stale", "unknown"]): string =>
   `case
      when ${column} is null then '${labels[4]}'
-     when ${column} >= date(today(), '-30 days') then '${labels[0]}'
-     when ${column} >= date(today(), '-60 days') then '${labels[1]}'
-     when ${column} >= date(today(), '-${STALE_DAYS} days') then '${labels[2]}'
+     when ${column} >= date((select today()), '-30 days') then '${labels[0]}'
+     when ${column} >= date((select today()), '-60 days') then '${labels[1]}'
+     when ${column} >= date((select today()), '-${STALE_DAYS} days') then '${labels[2]}'
      else '${labels[3]}'
    end`;
 
 /** True for evidence that is stale or has no date. */
 export const staleSql = (column: string): string =>
-  `(${column} is null or ${column} < date(today(), '-${STALE_DAYS} days'))`;
+  `(${column} is null or ${column} < date((select today()), '-${STALE_DAYS} days'))`;
