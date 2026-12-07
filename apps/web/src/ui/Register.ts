@@ -206,8 +206,10 @@ function Acknowledgements({ policyId, version, entries, canEdit, onChange }: {
  * What a link field says when there is nothing to link to yet, instead of an
  * "Add a link" list with nothing in it, which looked broken.
  */
-function emptyLinks(source: string | undefined): VNode {
-  const text = source === "risks"
+function emptyLinks(source: string | undefined, loaded: boolean): VNode {
+  const text = source === "risks" && !loaded
+    ? "Loading the risks… If they do not appear, close this window and open it again."
+    : source === "risks"
     ? html`No risks yet. Add them in <a href="#/risks">Risks</a>, then come back.`
     : source === "controls"
       ? "Loading the list…"
@@ -578,7 +580,7 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
       }
       case "link": {
         const options = links?.[f.source ?? ""] ?? [];
-        if (!options.length && !str) return emptyLinks(f.source);
+        if (!options.length && !str) return emptyLinks(f.source, links?.[f.source ?? ""] !== undefined);
         return html`<select value=${str} onChange=${(e: Event) => {
           const v = (e.target as HTMLSelectElement).value;
           set({ [f.key]: v === "" ? null : v });
@@ -590,7 +592,7 @@ export function Register<T extends RegisterRow>({ spec, canEdit, links, csv }: {
       case "links": {
         const options = links?.[f.source ?? ""] ?? [];
         const chosen = (value as string[] | undefined) ?? [];
-        if (!options.length && !chosen.length) return emptyLinks(f.source);
+        if (!options.length && !chosen.length) return emptyLinks(f.source, links?.[f.source ?? ""] !== undefined);
         const byId = new Map(options.map((o) => [o.id, o]));
         return html`
           <div class="link-picker">

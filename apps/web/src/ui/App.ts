@@ -363,7 +363,7 @@ export function App(): VNode {
    * The pick-lists every register links against.
    *
    * Controls are fetched once: they do not change while somebody works. Risks
-   * are fetched again every time a screen opens, and after anything is added
+   * are fetched again on each visit to a register that links to them, and after anything is added
    * from a sample library. Fetched only at sign-in, a risk added since then
    * never reached the "Add a link" lists, and a register that was empty at
    * sign-in left them empty for the whole session.
