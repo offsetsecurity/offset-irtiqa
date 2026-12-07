@@ -32,7 +32,7 @@ does.
 | 403 | Signed in, but the role does not allow it, the CSRF token is missing or wrong, or the password must be changed first |
 | 404 | Not found. Also the Get ready plan in a product without one |
 | 409 | Conflicts with the current state, such as a first administrator that already exists |
-| 429 | Too many requests (the Forgot password form) |
+| 429 | Too many requests: the Forgot password form, failed sign-ins from one address, or more than 60 searches (`q`) by one person in a minute. `Retry-After` says when to try again for a search |
 | 503 | A backup is being restored. Try again in a moment |
 
 ## Health
@@ -80,7 +80,7 @@ does.
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/api/v1/evidence` | Read | Every item. Filters: `freshness` (fresh, ageing, due, stale, unknown), `owner` |
+| GET | `/api/v1/evidence` | Read | Every item. Filters: `freshness` (fresh, ageing, due, stale, unknown), `owner`. `q` (search), `limit` (1 to 500) and `offset` give one page, with `total` (matching) and `all` |
 | GET | `/api/v1/evidence/summary` | Read | Counts by freshness |
 | GET | `/api/v1/evidence/:id` | Read | One item, with its linked controls |
 | POST | `/api/v1/evidence` | Write | Add an item |
@@ -94,8 +94,9 @@ does.
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/api/v1/risks` | Read | Every risk. Filters: `status`, `band` (critical, elevated, acceptable), `owner` |
-| GET | `/api/v1/risks/summary` | Read | Counts and the heat map |
+| GET | `/api/v1/risks` | Read | Every risk. Filters: `status`, `band` (critical, elevated, acceptable), `owner`. `q` (search), `limit` (1 to 500) and `offset` give one page, with `total` (matching) and `all` |
+| GET | `/api/v1/risks/summary` | Read | Counts, the heat map, and titles held by more than one risk |
+| GET | `/api/v1/risks/options` | Read | Every risk's id, number, title and category, for a pick-list |
 | GET | `/api/v1/risks/:id` | Read | One risk, with its links |
 | POST | `/api/v1/risks` | Write | Add a risk |
 | PATCH | `/api/v1/risks/:id` | Write | Change it, or its links |
@@ -107,7 +108,7 @@ Eleven registers share one shape. For each `{register}` below:
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/api/v1/{register}` | Read | Every row |
+| GET | `/api/v1/{register}` | Read | Every row. `q` (search), `limit` (1 to 500), `offset` and the register's own filter columns (such as `status`) give one page, with `total` (matching), `all` and `counts` |
 | GET | `/api/v1/{register}/:id` | Read | One row, with its links |
 | POST | `/api/v1/{register}` | Write | Add a row |
 | PATCH | `/api/v1/{register}/:id` | Write | Change it, or its links |
