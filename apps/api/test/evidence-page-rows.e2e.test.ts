@@ -6,18 +6,17 @@ import { seedIfEmpty } from "../src/db/seed.js";
 import { pool, query } from "../src/db/pool.js";
 
 /**
- * One page of the evidence list costs one page, not the whole list (0.3.0
- * go-live load run: every item's freshness and links were worked out before
- * the sort, so a page of 10 cost 0.4 s at 2,000 items, as much as the list).
- *
- * Timed against the whole list on the same machine in the same run, so a slow
- * machine slows both: a page must take under a tenth as long.
+ * One page of a long evidence list holds the same rows, in the same order, as
+ * the whole list. (This file also timed a page against the whole list. Nearly
+ * all of that cost was today's date worked out for every item, which
+ * evidence-age-once.test.ts now counts; with that gone the timing could not
+ * tell the paging from its absence, so it was taken out.)
  */
 const DB = process.env["E2E_DATABASE_URL"];
 const maybe = DB ? describe : describe.skip;
 const N = 4000;
 
-maybe("evidence: a page costs a page", () => {
+maybe("evidence: a page of a long list", () => {
   let app: FastifyInstance;
   let headers: Record<string, string> = {};
   const get = (url: string) => app.inject({ url, headers });
@@ -57,25 +56,6 @@ maybe("evidence: a page costs a page", () => {
     await app?.close();
     await pool.end();
   });
-
-  const time = async (url: string): Promise<number> => {
-    let best = Infinity;
-    for (let i = 0; i < 5; i++) {
-      const t0 = performance.now();
-      const res = await get(url);
-      expect(res.statusCode).toBe(200);
-      best = Math.min(best, performance.now() - t0);
-    }
-    return best;
-  };
-
-  it("a page of 10 takes under a tenth of the time of the whole list", async () => {
-    const whole = await time("/api/v1/evidence");
-    const page = await time("/api/v1/evidence?limit=10&offset=2000");
-    // eslint-disable-next-line no-console
-    console.log(`evidence ${N}: whole list ${whole.toFixed(0)} ms, one page ${page.toFixed(0)} ms`);
-    expect(page).toBeLessThan(whole / 10);
-  }, 120_000);
 
   it("the page holds the same rows, in the same order, as the whole list", async () => {
     const whole = (await get("/api/v1/evidence")).json() as { evidence: Record<string, unknown>[] };
