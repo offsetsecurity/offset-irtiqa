@@ -8,7 +8,7 @@ import { audit } from "../audit/audit.js";
 import { notFound } from "../lib/errors.js";
 import { assertUnchanged, changedMeanwhile, versioned } from "../lib/record-version.js";
 import { removeAttachmentsOf } from "./attachments.js";
-import { searchText, searchWhere } from "../lib/search.js";
+import { limitSearch, searchText, searchWhere } from "../lib/search.js";
 
 /**
  * A CRUD register: list, read, create, update, delete, with link tables.
@@ -145,7 +145,7 @@ export function registerRoutes<T extends z.ZodRawShape>(spec: RegisterSpec<T>) {
       ...Object.fromEntries((spec.filters ?? []).map((c) => [c, z.string().max(200).optional()])),
     });
 
-    app.get(base, { preHandler: canRead }, async (request) => {
+    app.get(base, { preHandler: canRead }, async (request, reply) => {
       const q = listQuery.parse(request.query) as { limit?: number; offset?: number; q?: string } & Record<string, unknown>;
       // `limit` and `offset` are optional. Without them the list is whole, as
       // before; with them the database reads one page (go-live gate for 0.3.0,
@@ -153,6 +153,7 @@ export function registerRoutes<T extends z.ZodRawShape>(spec: RegisterSpec<T>) {
       // here rather than in the browser (0.3.1 item 7).
       const where: string[] = [];
       const params: unknown[] = [];
+      if (q.q) limitSearch(request, reply);
       if (q.q && spec.search?.length) where.push(searchWhere(spec.search.map((c) => `t.${c}`), q.q, params));
       for (const c of spec.filters ?? []) {
         const value = q[c];
