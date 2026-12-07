@@ -192,6 +192,10 @@ const REGISTERS = {
   communications: communicationRegister,
 } as const;
 
+/** Whether this screen's form has a pick-list of risks. */
+const linksToRisks = (route: string): boolean =>
+  route in REGISTERS && REGISTERS[route as keyof typeof REGISTERS].fields.some((f) => f.source === "risks");
+
 export function App(): VNode {
   const [user, setUser] = useState<SessionUser | null>(null);
   /**
@@ -381,10 +385,12 @@ export function App(): VNode {
     return () => { live = false; };
   }, [user]);
 
+  // Read again on each visit, so a risk just added can be linked, but only on
+  // a register whose form links to risks.
   useEffect(() => {
-    if (!user || user.mustChangePassword) return;
+    if (!user || user.mustChangePassword || !linksToRisks(route)) return;
     let live = true;
-    risksApi.list()
+    risksApi.options()
       .then((r) => {
         if (!live) return;
         setLinkOptions((cur) => ({

@@ -470,8 +470,13 @@ export interface RiskSummary {
   total: number;
 }
 
+/** A risk as a pick-list shows it. */
+export type RiskOption = Pick<Risk, "id" | "seq" | "title" | "category">;
+
 export const risks = {
   list: () => api.get<{ risks: Risk[] }>("/api/v1/risks"),
+  /** Every risk's number, title and category, for a pick-list. */
+  options: () => api.get<{ risks: RiskOption[] }>("/api/v1/risks/options"),
   /** One page, searched and filtered by the server. */
   page: (p: { limit: number; offset?: number; q?: string; status?: string; band?: string }) => {
     const params = new URLSearchParams({ limit: String(p.limit), offset: String(p.offset ?? 0) });

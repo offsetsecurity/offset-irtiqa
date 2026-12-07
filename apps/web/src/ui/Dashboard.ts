@@ -65,10 +65,11 @@ export function Dashboard({ themes, themeLabel, itemLabel, pack, name = "" }: {
 
   useEffect(() => {
     let live = true;
-    Promise.all([controls.summary(), risks.summary(), risks.list(), evidence.summary(), controls.list()])
+    Promise.all([controls.summary(), risks.summary(), risks.page({ limit: 5 }), evidence.summary(), controls.list()])
       .then(([c, r, list, e, all]) => {
         if (!live) return;
-        const topRisks = [...list.risks].sort((a, b) => b.inherent - a.inherent).slice(0, 5);
+        // The register's own order is the highest score first.
+        const topRisks = list.risks;
         const rank = (x: Control): number => (x.status === "not_started" ? 0 : 1);
         const todo = all.controls
           .filter((x) => x.status === "in_progress" || x.status === "not_started")

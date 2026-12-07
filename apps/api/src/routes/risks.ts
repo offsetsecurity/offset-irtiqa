@@ -205,6 +205,19 @@ export async function riskRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  /**
+   * What a pick-list shows: each risk's number, title and category, in the
+   * register's order. The whole register, with descriptions, scores and links,
+   * was 2.2 MB at 5,000 risks (0.3.1 item 7). Also before /:id.
+   */
+  app.get("/api/v1/risks/options", { preHandler: canRead }, async () => {
+    const { rows } = await query<{ id: string; seq: number; title: string; category: string }>(
+      `select r.id, r.seq, r.title, r.category from risks r
+        order by (r.likelihood * r.impact) desc, r.seq, r.id`,
+    );
+    return { risks: rows };
+  });
+
   app.get("/api/v1/risks/:id", { preHandler: canRead }, async (request) => {
     const { id } = idParam.parse(request.params);
     const { rows } = await query<RiskRow>(
