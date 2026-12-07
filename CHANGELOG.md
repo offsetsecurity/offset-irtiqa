@@ -27,8 +27,12 @@ own when you update.
   (Assets, Policies, Tasks, Incidents, Findings and the others) with more than
   1,000 entries show 100, with a **Show 100 more** button. The search box, the
   filters and the counts still cover every entry. Lists of 1,000 or fewer work
-  exactly as before. No screen reads the whole risk register any more just to
-  fill a pick-list or show the top five.
+  exactly as before. Moving between screens and opening the Dashboard no longer
+  read every risk. The Auditor view and a control's own window still read whole
+  lists, as in 0.3.0; that is next.
+- **The age of evidence is worked out much faster,** which the Dashboard,
+  Evidence, the Auditor view and the Golden thread all use: at 5,000 items the
+  summary takes 7 ms instead of 877.
 - **Two things differ on a list of more than 1,000 entries:** the Overdue chip
   is not shown, and the risk heat map and its counts cover the whole register.
   Clicking a square of the heat map lists the risks of its band (critical,
