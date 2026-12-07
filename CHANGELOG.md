@@ -28,8 +28,10 @@ own when you update.
   1,000 entries show 100, with a **Show 100 more** button. The search box, the
   filters and the counts still cover every entry. Lists of 1,000 or fewer work
   exactly as before. Moving between screens and opening the Dashboard no longer
-  read every risk. The Auditor view and a control's own window still read whole
-  lists, as in 0.3.0; that is next.
+  load the whole risk register; a form that links to risks loads only each
+  risk's number, title and category. The Auditor view, a control's own window,
+  the Golden thread and the template and sample tabs still read whole lists, as
+  in 0.3.0.
 - **The age of evidence is worked out much faster,** which the Dashboard,
   Evidence, the Auditor view and the Golden thread all use: at 5,000 items the
   summary takes 7 ms instead of 877.
@@ -39,7 +41,7 @@ own when you update.
   elevated or acceptable).
 
 ### Fixed
-- **Administrator screens opened by typing their address** (People, Backups,
+- **Administrator screens opened by typing their address** (Users, Backups,
   Settings, Escalation and the Audit trail) say who can open them, for example
   "Only administrators can open this page", instead of opening empty.
 - **Escalation settings and the log of reminders sent** can be read by
