@@ -88,9 +88,9 @@ You should now see a version number. If you do, Docker is installed.
 
 **3.1** Download this file from the release page:
 
-    offset-ascend-0.3.0-docker.zip
+    offset-ascend-0.3.1-docker.zip
 
-It is small, about 6 KB. It is not the product - it is the instructions
+It is small, a few KB. It is not the product - it is the instructions
 Docker needs to fetch the product for you.
 
 **3.2** Make a folder for it. In File Explorer, go to your C: drive and make

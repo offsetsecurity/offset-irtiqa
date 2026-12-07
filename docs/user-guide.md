@@ -606,6 +606,13 @@ menu has a shortcut to it.
 
 ---
 
+## Long lists
+
+A list of more than 1,000 entries (Risks, Evidence or any register) shows 100 at
+a time. **Show 100 more** adds the next ones. Search and the filters still look
+through every entry. Each person can search 60 times a minute; past that the
+screen asks you to wait a moment.
+
 ## The other registers
 
 Same shape: a list, a filter, a search, a dialog to add and edit.
@@ -753,7 +760,7 @@ and the morning it matters they will not read that one either.
 
 Use **Preview today's** to see what it would say before turning it on.
 
-**HTTPS certificate** — stops the browser saying "Not secure". Ask your IT team
+**HTTPS** — stops the browser saying "Not secure". Ask your IT team
 for a certificate for the name people type to reach this server, issued by your
 company's own certificate authority. It is free, and every company computer
 already trusts it. A `.pfx` file with its password works, and so do a

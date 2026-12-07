@@ -13,6 +13,10 @@ What is coming next. Dates are the quarter we plan to ship in.
 - **November 2026, 0.3.0:** open source (Apache 2.0); the global UI shared by
   every Offset product; the Plan and Dashboard redesign with a mock SAMA audit;
   fixes from the release security check.
+- **December 2026, 0.3.1:** big lists open a page at a time, with search and
+  filters done by the server; clear messages on administrator screens;
+  escalation settings visible to administrators only; a limit on searches;
+  backup, start-up, installer and Podman fixes.
 
 ## Planned for Q1 2027
 

@@ -17,6 +17,61 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-07
+
+Fixes, and big lists that open a page at a time. Your data moves across on its
+own when you update.
+
+### Changed
+- **Big lists open a page at a time.** Risks, Evidence and every register
+  (Assets, Policies, Tasks, Incidents, Findings and the others) with more than
+  1,000 entries show 100, with a **Show 100 more** button. The search box, the
+  filters and the counts still cover every entry. Lists of 1,000 or fewer work
+  exactly as before. Moving between screens and opening the Dashboard no longer
+  read every risk. The Auditor view and a control's own window still read whole
+  lists, as in 0.3.0; that is next.
+- **The age of evidence is worked out much faster,** which the Dashboard,
+  Evidence, the Auditor view and the Golden thread all use: at 5,000 items the
+  summary takes 7 ms instead of 877.
+- **Two things differ on a list of more than 1,000 entries:** the Overdue chip
+  is not shown, and the risk heat map and its counts cover the whole register.
+  Clicking a square of the heat map lists the risks of its band (critical,
+  elevated or acceptable).
+
+### Fixed
+- **Administrator screens opened by typing their address** (People, Backups,
+  Settings, Escalation and the Audit trail) say who can open them, for example
+  "Only administrators can open this page", instead of opening empty.
+- **Escalation settings and the log of reminders sent** can be read by
+  administrators only. Other roles could read the names and emails in them
+  before.
+- **Backups:** the database copy that Update in Settings makes first (shown as
+  "Database only") no longer counts among the three full backups kept, so it
+  cannot push a nightly backup out. The newest one is kept on its own.
+- **The start-up message** for a server that is not on HTTPS names the real
+  place to turn it on: Settings → HTTPS.
+- **Docker Compose on Podman:** `compose.yaml` carries the application's health
+  check too, so `compose up` also starts the worker on Podman. Update does not
+  change this file: if you already run on Podman, replace your `compose.yaml`
+  with the one in `offset-ascend-0.3.1-docker.zip`, put back any change you
+  made to it, and run `compose up -d` again. Your `.env` stays as it is.
+- **Windows installer:** an upgrade no longer asks about the port the copy
+  being upgraded already uses. An unattended upgrade used to stop there with
+  nothing installed.
+- **Colour contrast:** the amber and cyan text colours are darker and reach
+  WCAG AA on a white background.
+
+### Security
+- The escalation change above.
+- **Searches are limited to 60 a minute for each person,** across every list,
+  the audit trail and every session they have open. A search reads a whole
+  list, so many at once could keep everyone else waiting. Past the limit the
+  screen says to wait a moment.
+- `minimatch` 11.0.10 (GHSA-3924-r96c-gp9w, low; not reachable in this
+  product).
+- `cross-spawn` 7.1.2 for the build and test tools (GHSA-ghv9-86vm-4v8m). It
+  is not part of the product image.
+
 ## [0.3.0] - 2026-12-01
 
 New features. Nothing you rely on is taken away, and your data moves across on
