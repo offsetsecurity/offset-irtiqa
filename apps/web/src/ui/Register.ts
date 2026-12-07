@@ -208,7 +208,7 @@ function Acknowledgements({ policyId, version, entries, canEdit, onChange }: {
  */
 function emptyLinks(source: string | undefined, loaded: boolean): VNode {
   const text = source === "risks" && !loaded
-    ? "Loading the risks… If they do not appear, close this window and open it again."
+    ? "Loading the risks… If they do not appear, open another screen and come back."
     : source === "risks"
     ? html`No risks yet. Add them in <a href="#/risks">Risks</a>, then come back.`
     : source === "controls"

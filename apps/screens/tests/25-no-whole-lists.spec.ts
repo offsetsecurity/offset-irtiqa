@@ -45,7 +45,8 @@ test("these screens do not read the whole risk list, and pick-lists are read onl
     await open(page, hash);
     await page.waitForLoadState("networkidle");
     page.off("request", count);
-    expect(api, `${hash} asked the server for something`).toBeGreaterThan(1);
+    // The app itself asks three times on any load; the screen must ask as well.
+    expect(api, `${hash} asked the server for something`).toBeGreaterThan(3);
     return [...asked];
   };
   const pickers = ["assets", "tasks", "incidents", "vendors", "objectives"];
