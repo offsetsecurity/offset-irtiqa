@@ -31,12 +31,14 @@ The **Release** workflow (`.github/workflows/release.yml`):
    customer's server.
 7. Publishes it on this repository's Releases page.
 
-It takes about half an hour, most of it the Windows and Linux builds.
+It takes about six minutes, plus the wait for the approval.
 
-**The Docker images are pushed, also as `latest`, before that approval.** Only
-administrators of the repository can create a `v*` tag, and that is what guards
-the images. The approval guards the signed release, which is what Settings →
-Updates installs.
+**The Docker images are pushed, also as `latest`, before that approval,**
+and a new Docker install runs `latest`. The approval guards the signed release,
+which is what Settings → Updates installs. The images are guarded only by who
+can start a workflow that pushes them: for this one, administrators, who alone
+can create a `v*` tag; for **Build a Docker image** (below), anyone with write
+access to the repository. Give write access with that in mind.
 
 ## Choosing a version
 
@@ -97,7 +99,7 @@ secret**:
 - Value: the whole contents of that file, including the `BEGIN` and `END` lines
 
 **Never save it as a repository secret.** Any workflow on any branch can read
-those, without an approval.
+those, without an approval. If it was ever saved as one, delete that copy.
 
 **Back that file up somewhere safe and offline**, such as an encrypted USB
 drive. Anyone who has it can publish an update every install will accept. If it
@@ -147,19 +149,24 @@ protected from a leaked key.
 
 To get an image onto a machine before any release exists, for a demonstration
 or a test install, use the **Build a Docker image** workflow
-(`.github/workflows/docker-image.yml`). It builds nothing else and publishes
-nothing to customers.
+(`.github/workflows/docker-image.yml`). It builds nothing else and makes
+no signed release, so Settings → Updates does not offer it.
+
+**Once the images are public, this replaces the `latest` that new Docker
+installs run.** After the first release, build a test image on your own machine
+instead.
 
 1. In `offsetsecurity/offset-irtiqa` → **Actions** → **Build a Docker image** →
    **Run workflow**.
 2. Pick a version such as `0.1.0`.
    Press **Run workflow**. It takes a few minutes.
-3. The images are stored, private, as
+3. The images are stored as
    `ghcr.io/offsetsecurity/offset-ascend:<version>` and
    `ghcr.io/offsetsecurity/offset-ascend-updater:<version>`, each also
    tagged `latest`.
 
-To download them, the machine needs a GitHub token that can read packages:
+Public images need no sign-in. While they are still private, the machine needs
+a GitHub token that can read packages:
 GitHub → **Settings → Developer settings → Personal access tokens → Tokens
 (classic)**, with only **read:packages** ticked. Then:
 
@@ -177,8 +184,8 @@ OFFSET_IMAGE=ghcr.io/offsetsecurity/offset-ascend:<version>
 OFFSET_UPDATER_IMAGE=ghcr.io/offsetsecurity/offset-ascend-updater:<version>
 ```
 
-and run `docker compose up -d`. Customers do not install this way: they get
-the published images once a release has been made.
+and run `docker compose up -d`. Customers get the images a release
+has published.
 
 ## Testing the pipeline without publishing
 
