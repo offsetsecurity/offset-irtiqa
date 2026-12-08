@@ -20,19 +20,25 @@ you tag.
 The **Release** workflow (`.github/workflows/release.yml`):
 
 1. Runs the full test suite. A failing test stops the release.
-2. Builds and pushes the Docker images for all four products to
-   `ghcr.io/offsetsecurity`: the application and its updater.
-3. Builds the Linux tarballs, and the Windows installers.
-4. Writes `release.json`, naming every file by its SHA-256 and every image by
-   its digest.
-5. Signs it with `RELEASE_SIGNING_KEY`.
+2. Builds and pushes the Docker images to `ghcr.io/offsetsecurity`: the
+   application and its updater.
+3. Builds the Linux tarball and the Windows installer.
+4. Waits for a reviewer to approve the `release` environment.
+5. Writes `release.json`, naming every file by its SHA-256 and every image by
+   its digest, and signs it with `RELEASE_SIGNING_KEY`.
 6. Checks the signature with the key compiled into the application. If the
    secret and the application disagree, the release stops here, not on a
    customer's server.
-7. Publishes each product to its own releases repository, with a manifest
-   naming only that product.
+7. Publishes it on this repository's Releases page.
 
-It takes about half an hour, most of it the Windows and Linux builds.
+It takes about six minutes, plus the wait for the approval.
+
+**The Docker images are pushed, also as `latest`, before that approval,**
+and a new Docker install runs `latest`. The approval guards the signed release,
+which is what Settings → Updates installs. The images are guarded only by who
+can start a workflow that pushes them: for this one, administrators, who alone
+can create a `v*` tag; for **Build a Docker image** (below), anyone with write
+access to the repository. Give write access with that in mind.
 
 ## Choosing a version
 
@@ -65,7 +71,20 @@ need: `offsetsecurity/offset-irtiqa` publishes to itself with the workflow's own
 before this change still ask it for updates, and will until they are
 reinstalled.
 
-### 2. The signing key secret
+### 2. The release environment
+
+In `offsetsecurity/offset-irtiqa` → **Settings → Environments → release**:
+
+- **Required reviewers:** the owner. Every release waits for their approval
+  before it is signed.
+- **Allow administrators to bypass configured protection rules:** off.
+- **Deployment branches and tags:** selected, with one tag rule, `v*`. A
+  workflow on a branch cannot use the environment.
+
+In **Settings → Rules → Rulesets → Protect release tags**: creating, updating
+and deleting `v*` tags are restricted to repository administrators.
+
+### 3. The signing key
 
 The private key was created on 2026-09-17 at:
 
@@ -73,45 +92,24 @@ The private key was created on 2026-09-17 at:
 %USERPROFILE%\.offset-release\release-signing-key.pem
 ```
 
-In `offsetsecurity/grc-suite` → **Settings → Secrets and variables → Actions →
-New repository secret**:
+On the `release` environment's page → **Environment secrets → Add environment
+secret**:
 
 - Name: `RELEASE_SIGNING_KEY`
 - Value: the whole contents of that file, including the `BEGIN` and `END` lines
+
+**Never save it as a repository secret.** Any workflow on any branch can read
+those, without an approval. If it was ever saved as one, delete that copy.
 
 **Back that file up somewhere safe and offline**, such as an encrypted USB
 drive. Anyone who has it can publish an update every install will accept. If it
 is ever lost, or you think anyone else has seen it, see *Replacing the signing
 key* below.
 
-### 3. A token for publishing
+### 4. No other secrets
 
-GitHub → your profile → **Settings → Developer settings → Personal access
-tokens → Fine-grained tokens → Generate new token**:
-
-- Repository access: the `offsetsecurity/downloads` repository
-- Permissions: **Contents: Read and write**
-- Expiry: a year, with a calendar reminder to renew it
-
-Save it in `offsetsecurity/grc-suite` as a repository secret named
-`RELEASES_REPO_TOKEN`.
-
-**Adding a product later means adding its repository to this token**, or the
-release fails at the last step with a 403 that reads like a write-permission
-problem.
-
-### 3b. A token for the framework content
-
-The packs are in repositories of their own and the build fetches them. A second
-fine-grained token, read-only on `assure-pack-for-iso-27001`,
-`irtiqa-pack-for-sama`, `nist-packs` and `abide-pack-for-hipaa`, saved as
-`PACK_REPO_TOKEN`. See `docs/dev/product-parity.md`.
-
-### 4. The release environment
-
-In `offsetsecurity/grc-suite` → **Settings → Environments → New environment**,
-name it `release`. Optionally add yourself as a required reviewer: every
-release then waits for you to click Approve before it is signed.
+Publishing uses the workflow's own `GITHUB_TOKEN`. The release needs no
+personal access token, and the framework content is in this repository.
 
 ### 5. After the first release: make the images public
 
@@ -119,8 +117,7 @@ GitHub creates the container images as private. Customers' servers pull them
 without logging in, so each one has to be made public, once:
 
 GitHub → `offsetsecurity` profile → **Packages** → for each of
-`offset-ascend`, `offset-ascend-updater`, `offset-align`, `offset-align-updater`,
-`offset-assure`, `offset-assure-updater`, `offset-anchor`, `offset-anchor-updater`
+`offset-ascend` and `offset-ascend-updater`
 → **Package settings → Change visibility → Public**.
 
 ## How installs trust a release
@@ -140,8 +137,8 @@ GitHub → `offsetsecurity` profile → **Packages** → for each of
 2. Add the printed public key to `TRUSTED_KEYS`, **keeping the old one**, and
    release that version signed with the **old** key.
 3. Once customers have updated to it, put the new private key in
-   `RELEASE_SIGNING_KEY`. Later releases are signed with the new key, which
-   every updated install now trusts.
+   the `release` environment's `RELEASE_SIGNING_KEY`. Later releases are signed
+   with the new key, which every updated install now trusts.
 4. Remove the old public key from `TRUSTED_KEYS` in a later release.
 
 If the old key has leaked rather than been lost, do step 2 as quickly as
@@ -152,19 +149,24 @@ protected from a leaked key.
 
 To get an image onto a machine before any release exists, for a demonstration
 or a test install, use the **Build a Docker image** workflow
-(`.github/workflows/docker-image.yml`). It builds nothing else and publishes
-nothing to customers.
+(`.github/workflows/docker-image.yml`). It builds nothing else and makes
+no signed release, so Settings → Updates does not offer it.
 
-1. In `offsetsecurity/grc-suite` → **Actions** → **Build a Docker image** →
+**Once the images are public, this replaces the `latest` that new Docker
+installs run.** After the first release, build a test image on your own machine
+instead.
+
+1. In `offsetsecurity/offset-irtiqa` → **Actions** → **Build a Docker image** →
    **Run workflow**.
 2. Pick a version such as `0.1.0`.
    Press **Run workflow**. It takes a few minutes.
-3. The images are stored, private, as
+3. The images are stored as
    `ghcr.io/offsetsecurity/offset-ascend:<version>` and
    `ghcr.io/offsetsecurity/offset-ascend-updater:<version>`, each also
    tagged `latest`.
 
-To download them, the machine needs a GitHub token that can read packages:
+Public images need no sign-in. While they are still private, the machine needs
+a GitHub token that can read packages:
 GitHub → **Settings → Developer settings → Personal access tokens → Tokens
 (classic)**, with only **read:packages** ticked. Then:
 
@@ -182,8 +184,8 @@ OFFSET_IMAGE=ghcr.io/offsetsecurity/offset-ascend:<version>
 OFFSET_UPDATER_IMAGE=ghcr.io/offsetsecurity/offset-ascend-updater:<version>
 ```
 
-and run `docker compose up -d`. Customers do not install this way: they get
-the published images once a release has been made.
+and run `docker compose up -d`. Customers get the images a release
+has published.
 
 ## Testing the pipeline without publishing
 

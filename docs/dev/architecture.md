@@ -221,12 +221,13 @@ flowchart LR
   tests --> images["Docker images<br/>to ghcr.io"]
   tests --> linux["Linux tarballs"]
   tests --> windows["Windows installers"]
-  images --> manifest["release.json<br/>every file by SHA-256,<br/>every image by digest"]
-  linux --> manifest
-  windows --> manifest
+  images --> approve["The owner approves"]
+  linux --> approve
+  windows --> approve
+  approve --> manifest["release.json<br/>every file by SHA-256,<br/>every image by digest"]
   manifest --> sign["Sign with Ed25519"]
   sign --> verify["Verify with the key<br/>compiled into the app"]
-  verify --> publish["Publish to<br/>grc-suite-releases"]
+  verify --> publish["Publish on this<br/>repository's Releases page"]
 ```
 
 Signed manifest format, key rotation and the release workflow:
