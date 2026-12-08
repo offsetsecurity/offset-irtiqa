@@ -213,8 +213,9 @@ export interface UploadedFile {
   data: string;
 }
 
-const CERT_BLOCK = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
-const KEY_BLOCK = /-----BEGIN ((?:RSA |EC |ENCRYPTED )?PRIVATE KEY)-----[\s\S]+?-----END \1-----/g;
+// A block holds no "-----" of its own, so each opening line is read once, however many there are.
+const CERT_BLOCK = /-----BEGIN CERTIFICATE-----(?:(?!-----)[\s\S])+-----END CERTIFICATE-----/g;
+const KEY_BLOCK = /-----BEGIN ((?:RSA |EC |ENCRYPTED )?PRIVATE KEY)-----(?:(?!-----)[\s\S])+-----END \1-----/g;
 
 function readKey(pem: string, password: string): KeyObject {
   const encrypted = pem.includes("ENCRYPTED");
