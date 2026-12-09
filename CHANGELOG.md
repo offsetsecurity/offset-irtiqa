@@ -17,7 +17,7 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
-## [0.3.1] - 2026-12-07
+## [0.3.1] - 2026-12-09
 
 Fixes, and big lists that open a page at a time. Your data moves across on its
 own when you update.
