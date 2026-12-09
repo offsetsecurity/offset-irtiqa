@@ -4,8 +4,8 @@
 #   sh deploy/docker/check-update-folder.sh <docker|podman> <application image> <updater image>
 #
 # The two containers share one volume, under different paths, and it is empty
-# until somebody presses Update now. Podman gives an empty volume the owner of
-# the folder it is mounted over, each time a container mounts it; where the image
+# until somebody presses Update now. Podman 5 gives an empty volume the owner of
+# the folder it is mounted over, also when a second container mounts it; where the image
 # has no such folder, it gives it to the container's user. The updater's is root.
 # So the order here is compose's: the application first, then the updater.
 set -eu
@@ -18,6 +18,7 @@ clean() {
   "$engine" volume rm "$name" >/dev/null 2>&1 || true
 }
 trap clean EXIT
+trap 'exit 130' INT TERM
 
 "$engine" volume create "$name" >/dev/null
 "$engine" create --name "$name-app" --network none -v "$name:/app/updates/request" --entrypoint sleep "$app" 120 >/dev/null

@@ -150,7 +150,10 @@ jobs:
           podman --version
           # Podman may file an image under a longer name; use the one it reports.
           load() { docker save "$1" | podman load | sed -n 's/^Loaded image: //p'; }
-          sh deploy/docker/check-update-folder.sh podman "$(load "$app")" "$(load "$updater")"
+          podman_app=$(load "$app")
+          podman_updater=$(load "$updater")
+          test -n "$podman_app" && test -n "$podman_updater" || { echo "Podman did not load the images"; exit 1; }
+          sh deploy/docker/check-update-folder.sh podman "$podman_app" "$podman_updater"
 
   security:
     name: Security scans
