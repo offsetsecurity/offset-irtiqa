@@ -128,6 +128,32 @@ jobs:
             done
             test -s /lib/apk/db/installed || { echo "package list missing: scanners would be blind"; found=1; }
             exit $found'
+      - name: Build the updater
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: updater
+          build-args: |
+            PRODUCT=${{ matrix.product }}
+            APP_VERSION=${{ github.sha }}
+          push: false
+          load: true
+          tags: offset-${{ matrix.product }}-updater:ci
+          cache-from: type=gha
+      # Docker and Podman settle the owner of a shared volume differently.
+      - name: Update now can write its request, on Docker and on Podman
+        run: |
+          app=offset-${{ matrix.product }}:ci
+          updater=offset-${{ matrix.product }}-updater:ci
+          sh deploy/docker/check-update-folder.sh docker "$app" "$updater"
+          podman --version
+          # Podman may file an image under a longer name; use the one it reports.
+          load() { docker save "$1" | podman load | sed -n 's/^Loaded image: //p'; }
+          podman_app=$(load "$app")
+          podman_updater=$(load "$updater")
+          test -n "$podman_app" && test -n "$podman_updater" || { echo "Podman did not load the images"; exit 1; }
+          sh deploy/docker/check-update-folder.sh podman "$podman_app" "$podman_updater"
 
   security:
     name: Security scans
