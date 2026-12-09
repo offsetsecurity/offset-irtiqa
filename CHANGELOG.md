@@ -17,6 +17,12 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+### Fixed
+- **Update now on Podman** gave an error and changed nothing, because the folder
+  for update requests had become root's. Docker was not affected. If you run on
+  Podman, run this once, then press Update now again:
+  `podman exec --user 0 offset-ascend-app-1 chown 10001:10001 /app/updates/request`
+
 ## [0.3.2] - 2026-12-09
 
 ### Security
