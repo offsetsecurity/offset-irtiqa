@@ -17,6 +17,11 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-09
+
+### Security
+- A crafted certificate file is refused at once instead of tying up the server.
+
 ## [0.3.1] - 2026-12-09
 
 Fixes, and big lists that open a page at a time. Your data moves across on its
