@@ -171,6 +171,11 @@ USER root
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose \
      /usr/local/libexec/docker/cli-plugins/docker-compose
+# The updater sees the request volume at /updates/request. The folder has to be
+# here, and the application's: Podman gives a volume that is still empty the owner
+# of the folder it is mounted over, and without one it gave the volume to root, so
+# Update now could not write its request. See check-update-folder.sh.
+RUN mkdir -p /updates/request && chown offset:offset /updates/request
 HEALTHCHECK NONE
 CMD ["node", "dist/updater/docker.js"]
 
