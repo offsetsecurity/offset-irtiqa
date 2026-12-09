@@ -148,8 +148,9 @@ jobs:
           updater=offset-${{ matrix.product }}-updater:ci
           sh deploy/docker/check-update-folder.sh docker "$app" "$updater"
           podman --version
-          docker save "$app" "$updater" | podman load
-          sh deploy/docker/check-update-folder.sh podman "docker.io/library/$app" "docker.io/library/$updater"
+          # Podman may file an image under a longer name; use the one it reports.
+          load() { docker save "$1" | podman load | sed -n 's/^Loaded image: //p'; }
+          sh deploy/docker/check-update-folder.sh podman "$(load "$app")" "$(load "$updater")"
 
   security:
     name: Security scans
