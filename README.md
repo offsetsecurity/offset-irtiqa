@@ -1,5 +1,7 @@
 # Offset Irtiqa
 
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/KpGC-l)
+
 **SAMA Cyber Security Framework** compliance software that runs on your own server. No cloud
 account, no per-seat pricing, and nothing leaves the machine you install it on.
 
@@ -23,6 +25,18 @@ for administrators.
 ![Offset Irtiqa golden thread: each risk joined to its controls and their evidence](docs/screenshots/golden-thread.png)
 
 <sub>Screenshots from the current release, filled with the built-in example data. The people and the company are made up.</sub>
+
+## Try it online
+
+Click **Deploy on Railway** above to get your own copy running online in a few minutes. No terminal and no settings to fill in.
+
+1. Click the button and sign in to Railway, for example with your GitHub account.
+2. Click **Deploy** and wait two or three minutes.
+3. Open the web address Railway shows and create the first administrator account **straight away**. Until you do, anyone who has the address can create it.
+
+Railway is an outside hosting service with its own charges; Offset Irtiqa itself is free. On Railway's free plan the copy sleeps when no one is using it, and stops if the monthly free credit runs out. For real use, install it on your own server from the downloads below.
+
+> **About Railway.** Offset Security has no partnership with Railway and does not promote it. We point to it only because it is a quick, easy way to try our products, and it takes a few minutes. Railway is a separate company with its own terms, charges and data handling. Whether you keep real or production data there is your own decision. For real use, we recommend installing on your own server.
 
 ## Download it
 
