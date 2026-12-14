@@ -22,9 +22,11 @@ The **Release** workflow (`.github/workflows/release.yml`):
 1. Runs the full test suite. A failing test stops the release.
 2. Builds and pushes the Docker images to `ghcr.io/offsetsecurity`: the
    application and its updater.
-3. Builds the Linux tarball and the Windows installer, and makes the SBOMs
-   (one for each image) and the CBOM from the images it pushed, checked against
-   the CycloneDX 1.6 schema (`deploy/release/make-boms.mjs`, `check-boms.py`).
+   From the images it has pushed, it makes the SBOMs (one for each image) and
+   the CBOM, checked against the CycloneDX 1.6 schema
+   (`deploy/release/make-boms.mjs`, `check-boms.py`). A release is not
+   published without them.
+3. Builds the Linux tarball and the Windows installer.
 4. Waits for a reviewer to approve the `release` environment.
 5. Writes `release.json`, naming every file by its SHA-256 and every image by
    its digest, and signs it with `RELEASE_SIGNING_KEY`.

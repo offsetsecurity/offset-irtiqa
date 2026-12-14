@@ -107,8 +107,6 @@ jobs:
           push: true
           provenance: false
 
-      # The manifest names images by the digest the registry returned, so
-      # nothing pushed later under the same tag can be installed in their place.
       # What is in the images just pushed, read from the images themselves.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -133,6 +131,8 @@ jobs:
           name: boms-${{ matrix.product }}
           path: boms/*.cdx.json
 
+      # The manifest names images by the digest the registry returned, so
+      # nothing pushed later under the same tag can be installed in their place.
       - name: Record digests
         run: |
           mkdir -p out

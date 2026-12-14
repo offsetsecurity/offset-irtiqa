@@ -27,7 +27,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { posix } from "node:path";
 
 const args = { engine: "docker" };
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, "")] = process.argv[i + 1];
@@ -183,11 +183,21 @@ function components(seen, layer) {
 function vulnerabilities(list) {
   if (!args.audit) return { vulns: [], note: "Not checked: no audit was given" };
   const audit = JSON.parse(read(args.audit));
+  // pnpm audit also prints JSON when it could not ask the registry. That is not
+  // "nothing found", and must not be published as if it were.
+  if (!audit.metadata?.vulnerabilities || typeof audit.advisories !== "object") {
+    console.error(`${args.audit} is not a finished pnpm audit: ${JSON.stringify(audit).slice(0, 300)}`);
+    process.exit(1);
+  }
   const refs = new Set(list.map((c) => c["bom-ref"]));
   const vulns = [];
   for (const a of Object.values(audit.advisories ?? {})) {
     const versions = [...new Set((a.findings ?? []).map((f) => f.version))];
-    const affects = versions.map((v) => purlNpm(a.module_name, v)).filter((r) => refs.has(r)).map((ref) => ({ ref }));
+    // A package compiled into the browser bundle is listed under "web:" too.
+    const affects = versions
+      .flatMap((v) => [purlNpm(a.module_name, v), `web:${purlNpm(a.module_name, v)}`])
+      .filter((r) => refs.has(r))
+      .map((ref) => ({ ref }));
     if (!affects.length) continue;
     vulns.push({
       "bom-ref": `vuln/${a.github_advisory_id || a.id}/${a.module_name}`,
@@ -238,7 +248,7 @@ function sbom(seen, name, description, layer) {
 
 // ── CBOM ─────────────────────────────────────────────────────────────────────
 function occ(file, needle) {
-  const path = join("apps/api/src", file);
+  const path = posix.join("apps/api/src", file);
   const lines = read(path).split("\n");
   const at = lines.findIndex((l) => l.includes(needle));
   if (at < 0) {
@@ -299,15 +309,21 @@ function cbom(seen) {
   });
   crypto.push({
     type: "cryptographic-asset", "bom-ref": "crypto/protocol/tls-smtp", name: "TLS to the customer's mail server",
-    description: "Implicit TLS or STARTTLS, chosen in Settings; certificates are verified, through nodemailer",
+    description: "Implicit TLS or STARTTLS, chosen in Settings, through nodemailer. The certificate is verified unless an administrator turns that off in Settings, for a mail server with a certificate of its own making",
     cryptoProperties: { assetType: "protocol", protocolProperties: { type: "tls", version: "as negotiated" } },
-    evidence: { occurrences: [occ("mail/mailer.ts", "rejectUnauthorized: true")] },
+    evidence: { occurrences: [occ("mail/mailer.ts", "rejectUnauthorized: s.rejectUnauthorized"), occ("routes/settings.ts", "rejectUnauthorized: z.boolean().default(true)")] },
   });
   crypto.push({
     type: "cryptographic-asset", "bom-ref": "crypto/protocol/update-https", name: "HTTPS to the release server (updates)",
     description: "Only when an administrator presses the button; the manifest is also checked by its Ed25519 signature and each file by SHA-256",
     cryptoProperties: { assetType: "protocol", protocolProperties: { type: "tls", version: "as negotiated" } },
     evidence: { occurrences: [occ("update/release.ts", "const res = await fetch(url")] },
+  });
+  crypto.push({
+    type: "cryptographic-asset", "bom-ref": "crypto/protocol/updater-to-app", name: "The updater asking the application whether it is up",
+    description: "During an update, the updater asks the application on the same machine for its version, over HTTPS when the application serves HTTPS, without checking its certificate: the application's certificate is issued for the name people use, not the internal one. Only the version is read; nothing secret is sent",
+    cryptoProperties: { assetType: "protocol", protocolProperties: { type: "tls", version: "as negotiated" } },
+    evidence: { occurrences: [occ("updater/common.ts", "rejectUnauthorized: false")] },
   });
   crypto.push({
     type: "cryptographic-asset", "bom-ref": "crypto/cert/server", name: "Server certificate (the customer's, or self-signed)",
@@ -352,7 +368,7 @@ function cbom(seen) {
         properties: [
           { name: "offset:source-commit", value: COMMIT },
           { name: "offset:image", value: seen.image },
-          { name: "offset:scope", value: "Every use of cryptography in the product's own code, the keys and secrets it handles, and the protocols it speaks. Cryptography inside other packages is named only as a library. The updater uses the same code" },
+          { name: "offset:scope", value: "Every use of cryptography in the product's own code, the application's and the updater's, the keys and secrets it handles, and the protocols it speaks. Cryptography inside other packages is named only as a library" },
           { name: "offset:observation", value: "Nothing is quantum-safe yet. The product does not encrypt the database or backups on disk" },
         ],
       },
@@ -377,7 +393,7 @@ const files = {
   [`cbom-${SLUG}-${VERSION}.cdx.json`]: cbom(app),
 };
 for (const [name, bom] of Object.entries(files)) {
-  writeFileSync(join(args.out, name), JSON.stringify(bom, null, 2) + "\n");
+  writeFileSync(posix.join(args.out, name), JSON.stringify(bom, null, 2) + "\n");
   const vulns = bom.vulnerabilities ? `, ${bom.vulnerabilities.length} advisories` : "";
   console.log(`  wrote ${name}: ${bom.components.length} components${vulns}`);
 }
