@@ -88,7 +88,8 @@ for (const d of fs.readdirSync(base)) {
 console.log(JSON.stringify([...out.values()].sort((a, b) => (a.name + "@" + a.version).localeCompare(b.name + "@" + b.version))));
 `;
 
-const purlNpm = (name, version) => `pkg:npm/${name.startsWith("@") ? name.replace("@", "%40") : name}@${version}`;
+// A scoped name's leading @ is written %40 in a package URL; the one before the version is not.
+const purlNpm = (name, version) => `pkg:npm/${name.startsWith("@") ? `%40${name.slice(1)}` : name}@${version}`;
 const licences = (expr) =>
   !expr ? [{ license: { name: "NOASSERTION" } }]
   : /^[A-Za-z0-9.\-+]+$/.test(expr) ? [{ license: { id: expr } }]
