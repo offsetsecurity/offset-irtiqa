@@ -66,7 +66,9 @@ What the product does today. Nothing below is planned work.
 **Releases**
 - Updates are checked against an Ed25519 signature before they are installed,
   and Docker images are pulled by digest.
-- Each release publishes a component list (SBOM).
+- Each release publishes, beside its files, a component list (SBOM) for each
+  Docker image and a list of the cryptography the product uses (CBOM), both
+  CycloneDX 1.6, from 0.3.2 on.
 - Every build runs gitleaks over the whole history, Trivy over the
   dependencies, and the full test suite. GitHub CodeQL scans the code.
 - The Windows installer is not yet code-signed.

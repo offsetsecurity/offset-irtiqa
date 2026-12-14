@@ -30,6 +30,10 @@ mkdir -p "$out"
 cp "$files/offset-$id-$version-linux-x64.tar.gz" "$out/" 2>/dev/null || true
 cp "$files/offset-$id-$version-linux-x64.tar.gz.sha256" "$out/" 2>/dev/null || true
 cp "$files/$winname-$version-setup.exe" "$out/" 2>/dev/null || true
+# The SBOMs and the CBOM, made from the images by make-boms.mjs. A release
+# without them is not published.
+ls "$files"/*-"$version".cdx.json >/dev/null 2>&1 || { echo "no SBOM or CBOM for $version in $files" >&2; exit 1; }
+cp "$files"/*-"$version".cdx.json "$out/"
 
 # What a Docker customer needs and cannot get anywhere else. These files were
 # only inside the Linux tarball and this repository, so somebody on Windows

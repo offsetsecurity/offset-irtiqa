@@ -154,6 +154,14 @@ jobs:
           podman_updater=$(load "$updater")
           test -n "$podman_app" && test -n "$podman_updater" || { echo "Podman did not load the images"; exit 1; }
           sh deploy/docker/check-update-folder.sh podman "$podman_app" "$podman_updater"
+      # The same as a release does, so a change that moves the cryptography in
+      # the code is caught here, not on release day.
+      - name: SBOM and CBOM can be made, and are valid
+        run: |
+          node deploy/release/make-boms.mjs --app offset-${{ matrix.product }}:ci \
+            --updater offset-${{ matrix.product }}-updater:ci --version 0.0.0 --out boms
+          pip install --quiet jsonschema==4.25.1
+          python3 deploy/release/check-boms.py boms/*.cdx.json
 
   security:
     name: Security scans

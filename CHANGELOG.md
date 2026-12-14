@@ -17,6 +17,10 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+### Added
+- **Each release has its SBOMs and CBOM** beside its files: what is inside each
+  Docker image, and the cryptography the product uses (CycloneDX 1.6).
+
 ### Fixed
 - **Update now on Podman** gave an error and changed nothing, because the folder
   for update requests had become root's. Docker was not affected. New
