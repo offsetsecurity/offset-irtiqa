@@ -109,6 +109,30 @@ jobs:
 
       # The manifest names images by the digest the registry returned, so
       # nothing pushed later under the same tag can be installed in their place.
+      # What is in the images just pushed, read from the images themselves.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: SBOM and CBOM
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          APP: ${{ env.REGISTRY }}/offset-${{ matrix.product }}@${{ steps.app.outputs.digest }}
+          UPDATER: ${{ env.REGISTRY }}/offset-${{ matrix.product }}-updater@${{ steps.updater.outputs.digest }}
+        run: |
+          corepack enable
+          # pnpm audit exits 1 when it lists anything; the list is what is wanted.
+          pnpm audit --prod --json > audit.json || true
+          docker pull --quiet "$APP"
+          docker pull --quiet "$UPDATER"
+          node deploy/release/make-boms.mjs --app "$APP" --updater "$UPDATER" \
+            --version "$VERSION" --out boms --audit audit.json
+          pip install --quiet jsonschema==4.25.1
+          python3 deploy/release/check-boms.py boms/*.cdx.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: boms-${{ matrix.product }}
+          path: boms/*.cdx.json
+
       - name: Record digests
         run: |
           mkdir -p out
@@ -205,13 +229,13 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          # Only the three kinds of file a release is made of. The Docker build
+          # Only the four kinds of file a release is made of. The Docker build
           # action also uploads a build record per image, named
           # "<owner>~<repo>~XXXXXX.dockerbuild", and fetching those failed the
           # whole job on the first release and again on the second: the twelve
           # real files came down, then a build record gave up after five
           # retries and took the job with it. Nothing here reads them.
-          pattern: "{windows,linux,images}-*"
+          pattern: "{windows,linux,images,boms}-*"
           path: dist/release
           merge-multiple: true
 
